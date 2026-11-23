@@ -3,9 +3,15 @@ import { useQueryClient } from "@tanstack/react-query";
 
 // Types
 import type { Job } from "@/shared/types";
+import type {
+	InterviewState,
+	ResumeCardPayload,
+	SendMessagePayload,
+} from "@/apps/user/features/chat/types";
 
 // Utils
 import { extractSseEvents, parseSseEvent } from "@/apps/user/features/chat/hooks/chatStreamUtils";
+import { createIdempotencyKey } from "@/apps/user/features/chat/service/chatService";
 import { getStorageItem } from "@/shared/lib/storage";
 import i18n from "@/shared/i18n";
 
@@ -23,22 +29,21 @@ export interface SendMessageResult {
 	accepted: boolean;
 	stopped: boolean;
 	error?: string;
+	errorCode?: string;
+	errorData?: Record<string, unknown>;
 }
 
 export interface UseChatStreamReturn {
-	sendMessage: (content: string) => Promise<SendMessageResult>;
+	sendMessage: (
+		input: string | SendMessagePayload,
+		options?: { idempotencyKey?: string; requireIdempotencyKey?: boolean },
+	) => Promise<SendMessageResult>;
 	abort: () => void;
 	resetStream: () => void;
 
 	status: ChatStreamStatus;
 	requestAccepted: boolean;
 
-	/**
-	 * Compatibility values.
-	 *
-	 * New components should preferably use `status`, `requestAccepted`,
-	 * and `isBusy` because they describe the flow more precisely.
-	 */
 	isPending: boolean;
 	isWaiting: boolean;
 	isStreaming: boolean;
@@ -47,6 +52,8 @@ export interface UseChatStreamReturn {
 	streamError: string | null;
 	assistantStreamingText: string;
 	jobs: Job[];
+	resumeReady: ResumeCardPayload | null;
+	liveInterviewState: InterviewState | null;
 }
 
 interface ContentEvent {
@@ -57,12 +64,6 @@ interface JobsEvent {
 	items?: unknown;
 }
 
-// interface StreamErrorEvent {
-// 	message?: unknown;
-// 	error?: unknown;
-// 	detail?: unknown;
-// }
-
 interface ActiveRequest {
 	controller: AbortController;
 	reader: ReadableStreamDefaultReader<Uint8Array> | null;
@@ -71,16 +72,9 @@ interface ActiveRequest {
 }
 
 type TerminalStreamEvent =
-	| {
-			type: "done";
-	  }
-	| {
-			type: "error";
-			message: string;
-	  }
-	| {
-			type: "stopped";
-	  };
+	| { type: "done" }
+	| { type: "error"; message: string; code?: string }
+	| { type: "stopped" };
 
 const emptyMessageError = () => i18n.t("chat.emptyMessage");
 const invalidChatError = () => i18n.t("chat.invalidChatId");
@@ -94,6 +88,8 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 	const [streamError, setStreamError] = useState<string | null>(null);
 	const [assistantStreamingText, setAssistantStreamingText] = useState("");
 	const [jobs, setJobs] = useState<Job[]>([]);
+	const [resumeReady, setResumeReady] = useState<ResumeCardPayload | null>(null);
+	const [liveInterviewState, setLiveInterviewState] = useState<InterviewState | null>(null);
 
 	const activeRequestRef = useRef<ActiveRequest | null>(null);
 
@@ -104,36 +100,20 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 		status === "sending" || status === "waiting" || status === "streaming";
 
 	const refreshChatQueries = useCallback(async () => {
-		/*
-		 * Refreshing history must not turn a successful stream into a failed
-		 * stream if React Query itself cannot refetch immediately.
-		 */
 		await Promise.allSettled([
-			queryClient.invalidateQueries({
-				queryKey: ["chatMessages", id],
-			}),
-			queryClient.invalidateQueries({
-				queryKey: ["chatHistory"],
-			}),
+			queryClient.invalidateQueries({ queryKey: ["chatMessages", id] }),
+			queryClient.invalidateQueries({ queryKey: ["chatHistory"] }),
+			queryClient.invalidateQueries({ queryKey: ["resumes"] }),
 		]);
 	}, [id, queryClient]);
 
 	const stopActiveRequest = useCallback((updateVisibleState: boolean) => {
 		const activeRequest = activeRequestRef.current;
-
-		if (!activeRequest) {
-			return;
-		}
+		if (!activeRequest) return;
 
 		activeRequest.manuallyStopped = true;
 		activeRequest.controller.abort();
-
 		void activeRequest.reader?.cancel().catch(() => undefined);
-
-		/*
-		 * Remove it immediately so a newly submitted request cannot be
-		 * affected by the finishing catch/finally block of the old one.
-		 */
 		activeRequestRef.current = null;
 
 		if (updateVisibleState) {
@@ -148,30 +128,31 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 
 	const resetStream = useCallback(() => {
 		stopActiveRequest(false);
-
 		setStatus("idle");
 		setRequestAccepted(false);
 		setStreamError(null);
 		setAssistantStreamingText("");
 		setJobs([]);
+		setResumeReady(null);
+		setLiveInterviewState(null);
 	}, [stopActiveRequest]);
 
 	useEffect(() => {
 		return () => {
-			/*
-			 * Cleanup must not update React state while the component is
-			 * unmounting.
-			 */
 			stopActiveRequest(false);
 		};
 	}, [stopActiveRequest]);
 
 	const sendMessage = useCallback(
-		async (content: string): Promise<SendMessageResult> => {
-			const trimmedContent = content.trim();
+		async (
+			input: string | SendMessagePayload,
+			options?: { idempotencyKey?: string; requireIdempotencyKey?: boolean },
+		): Promise<SendMessageResult> => {
 			const chatId = String(id).trim();
+			const payload: SendMessagePayload =
+				typeof input === "string" ? { content: input.trim() } : input;
 
-			if (!trimmedContent) {
+			if (typeof input === "string" && !payload.content) {
 				return {
 					success: false,
 					accepted: false,
@@ -189,10 +170,6 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 				};
 			}
 
-			/*
-			 * This should normally be prevented by the disabled form, but
-			 * cancelling here makes the hook safe when called directly.
-			 */
 			stopActiveRequest(false);
 
 			setStatus("sending");
@@ -200,6 +177,8 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 			setStreamError(null);
 			setAssistantStreamingText("");
 			setJobs([]);
+			setResumeReady(null);
+			setLiveInterviewState(null);
 
 			const request: ActiveRequest = {
 				controller: new AbortController(),
@@ -207,78 +186,70 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 				accepted: false,
 				manuallyStopped: false,
 			};
-
 			activeRequestRef.current = request;
 
 			const isCurrentRequest = () => activeRequestRef.current === request;
 
-			const processEvents = (
-				rawEvents: string[],
-			): TerminalStreamEvent | null => {
+			const processEvents = (rawEvents: string[]): TerminalStreamEvent | null => {
 				for (const rawEvent of rawEvents) {
 					if (request.manuallyStopped || !isCurrentRequest()) {
-						return {
-							type: "stopped",
-						};
+						return { type: "stopped" };
 					}
 
 					const event = parseSseEvent(rawEvent);
-
-					if (!event) {
-						continue;
-					}
+					if (!event) continue;
 
 					switch (event.eventType) {
 						case "content": {
 							const data = event.data as ContentEvent;
 							const delta = typeof data?.delta === "string" ? data.delta : "";
-
-							if (!delta) {
-								break;
-							}
-
+							if (!delta) break;
 							setStatus("streaming");
-							setAssistantStreamingText((previousText) => previousText + delta);
+							setAssistantStreamingText((prev) => prev + delta);
 							break;
 						}
 
 						case "jobs": {
 							const data = event.data as JobsEvent;
-
-							if (!Array.isArray(data?.items)) {
-								break;
-							}
-
+							if (!Array.isArray(data?.items)) break;
 							const nextJobs = data.items as Job[];
-
 							setJobs(nextJobs);
+							if (nextJobs.length > 0) setStatus("streaming");
+							break;
+						}
 
-							if (nextJobs.length > 0) {
+						case "resume_ready": {
+							if (isRecord(event.data)) {
+								setResumeReady(event.data as unknown as ResumeCardPayload);
 								setStatus("streaming");
 							}
+							break;
+						}
 
+						case "interview_state": {
+							if (isRecord(event.data)) {
+								setLiveInterviewState(event.data as unknown as InterviewState);
+								setStatus("streaming");
+							}
 							break;
 						}
 
 						case "done":
-							return {
-								type: "done",
-							};
+							return { type: "done" };
 
 						case "error": {
 							const message = getStreamEventErrorMessage(event.data);
-
-							return {
-								type: "error",
-								message,
-							};
+							const code =
+								isRecord(event.data) && typeof event.data.code === "string"
+									? event.data.code
+									: undefined;
+							return { type: "error", message, code };
 						}
 
 						default:
 							break;
 					}
 				}
-
 				return null;
 			};
 
@@ -286,11 +257,7 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 				terminalEvent: TerminalStreamEvent,
 			): Promise<SendMessageResult> => {
 				if (terminalEvent.type === "stopped") {
-					return {
-						success: false,
-						accepted: request.accepted,
-						stopped: true,
-					};
+					return { success: false, accepted: request.accepted, stopped: true };
 				}
 
 				if (terminalEvent.type === "error") {
@@ -298,12 +265,13 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 						setStatus("failed");
 						setStreamError(terminalEvent.message);
 					}
-
+					await refreshChatQueries();
 					return {
 						success: false,
 						accepted: request.accepted,
 						stopped: false,
 						error: terminalEvent.message,
+						errorCode: terminalEvent.code,
 					};
 				}
 
@@ -313,35 +281,38 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 				}
 
 				await refreshChatQueries();
-
-				return {
-					success: true,
-					accepted: true,
-					stopped: false,
-				};
+				return { success: true, accepted: true, stopped: false };
 			};
 
 			try {
+				const idemKey = options?.requireIdempotencyKey
+					? options.idempotencyKey || createIdempotencyKey("msg")
+					: options?.idempotencyKey;
+
 				const response = await fetch(createMessagesEndpoint(chatId), {
 					method: "POST",
-					headers: createRequestHeaders(),
-					body: JSON.stringify({
-						content: trimmedContent,
-					}),
+					headers: createRequestHeaders(idemKey),
+					body: JSON.stringify(payload),
 					signal: request.controller.signal,
 				});
 
 				if (!response.ok) {
-					throw new Error(await readResponseError(response));
+					const errInfo = await readStructuredResponseError(response);
+					if (isCurrentRequest()) {
+						setStatus("failed");
+						setStreamError(errInfo.message);
+					}
+					return {
+						success: false,
+						accepted: false,
+						stopped: false,
+						error: errInfo.message,
+						errorCode: errInfo.code,
+						errorData: errInfo.data,
+					};
 				}
 
-				/*
-				 * From this point onward, the user's message has reached and
-				 * been accepted by the endpoint. The assistant may now become
-				 * visible in the chat.
-				 */
 				request.accepted = true;
-
 				if (isCurrentRequest()) {
 					setRequestAccepted(true);
 					setStatus("waiting");
@@ -353,7 +324,6 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 
 				const reader = response.body.getReader();
 				const decoder = new TextDecoder();
-
 				request.reader = reader;
 
 				let buffer = "";
@@ -362,84 +332,41 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 					const { value, done } = await reader.read();
 
 					if (request.manuallyStopped || !isCurrentRequest()) {
-						return {
-							success: false,
-							accepted: request.accepted,
-							stopped: true,
-						};
+						return { success: false, accepted: request.accepted, stopped: true };
 					}
 
 					if (done) {
-						/*
-						 * Flush any remaining bytes held internally by the
-						 * TextDecoder.
-						 */
-						const finalExtraction = extractSseEvents(
-							buffer,
-							undefined,
-							decoder,
-						);
-
+						const finalExtraction = extractSseEvents(buffer, undefined, decoder);
 						const finalEvents = [...finalExtraction.events];
-
-						/*
-						 * Some servers close the stream without a final blank
-						 * line. At EOF, the remaining block is complete and
-						 * should still be processed.
-						 */
-						if (finalExtraction.remaining) {
-							finalEvents.push(finalExtraction.remaining);
-						}
+						if (finalExtraction.remaining) finalEvents.push(finalExtraction.remaining);
 
 						const terminalEvent = processEvents(finalEvents);
-
-						if (terminalEvent) {
-							return await finishFromTerminalEvent(terminalEvent);
-						}
-
-						/*
-						 * A normal EOF without an explicit `done` event is
-						 * still considered a completed response.
-						 */
-						return await finishFromTerminalEvent({
-							type: "done",
-						});
+						if (terminalEvent) return await finishFromTerminalEvent(terminalEvent);
+						return await finishFromTerminalEvent({ type: "done" });
 					}
 
 					const extraction = extractSseEvents(buffer, value, decoder);
-
 					buffer = extraction.remaining;
 
 					const terminalEvent = processEvents(extraction.events);
-
-					if (terminalEvent) {
-						return await finishFromTerminalEvent(terminalEvent);
-					}
+					if (terminalEvent) return await finishFromTerminalEvent(terminalEvent);
 				}
 			} catch (error: unknown) {
 				const wasStopped = request.manuallyStopped || isAbortError(error);
-
 				if (wasStopped) {
 					if (isCurrentRequest()) {
 						setStatus("stopped");
 						setStreamError(null);
 					}
-
-					return {
-						success: false,
-						accepted: request.accepted,
-						stopped: true,
-					};
+					return { success: false, accepted: request.accepted, stopped: true };
 				}
 
 				const message =
 					error instanceof Error ? error.message : defaultStreamError();
-
 				if (isCurrentRequest()) {
 					setStatus("failed");
 					setStreamError(message);
 				}
-
 				return {
 					success: false,
 					accepted: request.accepted,
@@ -447,10 +374,7 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 					error: message,
 				};
 			} finally {
-				if (isCurrentRequest()) {
-					activeRequestRef.current = null;
-				}
-
+				if (isCurrentRequest()) activeRequestRef.current = null;
 				request.reader = null;
 			}
 		},
@@ -461,68 +385,65 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 		sendMessage,
 		abort,
 		resetStream,
-
 		status,
 		requestAccepted,
-
 		isPending,
 		isWaiting,
 		isStreaming,
 		isBusy,
-
 		streamError,
 		assistantStreamingText,
 		jobs,
+		resumeReady,
+		liveInterviewState,
 	};
 }
 
 function createMessagesEndpoint(chatId: string): string {
-	const baseUrl = String(import.meta.env.VITE_API_URL ?? "").replace(
-		/\/+$/,
-		"",
-	);
-
+	const baseUrl = String(import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 	return `${baseUrl}/api/chats/${encodeURIComponent(chatId)}/messages`;
 }
 
-function createRequestHeaders(): HeadersInit {
+function createRequestHeaders(idempotencyKey?: string): HeadersInit {
 	const accessToken = getStorageItem("accessToken");
-
 	return {
-		...(accessToken
-			? {
-					Authorization: `Bearer ${accessToken}`,
-				}
-			: {}),
+		...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+		...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
 		"Content-Type": "application/json",
 		Accept: "text/event-stream",
 	};
 }
 
-async function readResponseError(response: Response): Promise<string> {
+async function readStructuredResponseError(response: Response): Promise<{
+	message: string;
+	code?: string;
+	data?: Record<string, unknown>;
+}> {
 	const fallbackMessage = i18n.t("chat.sendFailedWithStatus", {
 		status: response.status,
 	});
-
 	try {
 		const responseText = await response.text();
-
-		if (!responseText) {
-			return fallbackMessage;
-		}
-
+		if (!responseText) return { message: fallbackMessage };
 		try {
 			const payload = JSON.parse(responseText) as unknown;
-
-			return getErrorMessageFromUnknown(payload) ?? fallbackMessage;
+			const message = getErrorMessageFromUnknown(payload) ?? fallbackMessage;
+			const code =
+				isRecord(payload) && typeof payload.code === "string"
+					? payload.code
+					: undefined;
+			const data =
+				isRecord(payload) && isRecord(payload.data)
+					? payload.data
+					: undefined;
+			return { message, code, data };
 		} catch {
-			/*
-			 * Do not show an entire HTML proxy error page as a chat error.
-			 */
-			return responseText.length <= 300 ? responseText : fallbackMessage;
+			return {
+				message: responseText.length <= 300 ? responseText : fallbackMessage,
+			};
 		}
 	} catch {
-		return fallbackMessage;
+		return { message: fallbackMessage };
 	}
 }
 
@@ -533,28 +454,14 @@ function getStreamEventErrorMessage(data: unknown): string {
 function getErrorMessageFromUnknown(value: unknown): string | null {
 	if (typeof value === "string") {
 		const message = value.trim();
-
 		return message || null;
 	}
-
-	if (!isRecord(value)) {
-		return null;
-	}
-
-	const possibleMessages = [value.message, value.error, value.detail];
-
-	for (const possibleMessage of possibleMessages) {
-		if (typeof possibleMessage !== "string") {
-			continue;
-		}
-
-		const message = possibleMessage.trim();
-
-		if (message) {
-			return message;
+	if (!isRecord(value)) return null;
+	for (const candidate of [value.message, value.error, value.detail]) {
+		if (typeof candidate === "string" && candidate.trim()) {
+			return candidate.trim();
 		}
 	}
-
 	return null;
 }
 

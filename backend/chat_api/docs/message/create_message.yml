@@ -1,16 +1,19 @@
 ---
 tags:
   - Message
-summary: Create a user message and receive streamed assistant response
+summary: Send a message or workflow action and receive an SSE response
 description: >
-  Endpoint {POST /chats/{chat_id}/messages} - Creates a new user message in the specified chat. The response is a Server-Sent Events (SSE) stream.
-  The stream follows a strict sequence:
-  1. 'meta': Metadata about the chat and message intent.
-  2. 'jobs': (Optional) Job cards if intent is 'analyze'. Each card has is_marked field indicating if bookmarked.
-  3. 'content': Streamed text chunks.
-  4. 'done': Signal indicating the end of the response with bot_message_id and is_marked flag.
-  5. 'error': (If applicable) Error details.
-
+  Endpoint `POST /api/chats/{chat_id}/messages` dispatches by `chat.mode`:
+  - `general`: Legacy chat contract (`{"content": "..."}`), no Idempotency-Key required.
+  - `resume_builder`: Conversational turns (`content`) and explicit confirmation (`action: "confirm_resume"`).
+    Emits `meta`, `content`, optional `resume_ready`, `done`.
+  - `job_search`: Single search per chat (`action: "start"`, `draft_version`, optional `resume_text`, `content`, `price_token`).
+    Emits `meta` (`type: "analyze"`, `chat.mode: "job_search"`), `jobs`, `content`, `done`.
+  - `interview`: Draft start (`action: "start"`, `draft_version`, optional `manual_job`, `resume_text`) and
+    in-progress turns (`action: "answer" | "skip" | "clarify" | "finish"`, `question_id`, `content`).
+    Emits `meta`, `interview_state`, `content`, `done`.
+  Errors before SSE headers return HTTP 400/401/402/404/409/503. Errors after SSE starts emit
+  `event: error` with `{code, message, retryable}` and do NOT emit `done`.
 security:
   - BearerAuth: []
 consumes:
@@ -22,61 +25,51 @@ parameters:
     name: chat_id
     type: integer
     required: true
-    description: ID of the chat
+  - in: header
+    name: Idempotency-Key
+    type: string
+    required: false
+    description: Required for resume_builder, job_search, and interview modes
   - in: body
     name: body
     required: true
     schema:
       type: object
-      required:
-        - content
       properties:
+        action:
+          type: string
+          enum: [message, confirm_resume, start, answer, skip, clarify, finish]
+        draft_version:
+          type: integer
         content:
           type: string
-          example: "رزومه من را تحلیل کن"
+        resume_text:
+          type: string
+        resume_data:
+          type: object
+        manual_job:
+          type: object
+          properties:
+            title:
+              type: string
+            description:
+              type: string
+        question_id:
+          type: string
+        price_token:
+          type: string
 responses:
   200:
-    description: Stream of SSE events representing the analysis or chat response.
-    schema:
-      type: string
-      example: |
-        event: meta
-        data: {"chat": {"id": 1, "title": "تحلیل رزومه"}, "user_message_id": 101, "type": "analyze", "title_changed": false}
-
-        event: jobs
-        data: {"items": [{"title": "Python Developer", "company_name": "TechCo", "match_percent": 95.5, "requirements": ["Python", "Flask"], "job_url": "https://example.com/1", "source_site": "Jobinja", "company_reviews": {"score": 4.5, "count": 100}}]}
-
-        event: content
-        data: {"delta": "رزومه "}
-
-        event: content
-        data: {"delta": "شما "}
-
-        event: content
-        data: {"delta": "تحلیل شد."}
-
-        event: done
-        data: {"bot_message_id": 102}
+    description: Server-Sent Events stream (`meta`, `jobs`/`interview_state`, `content`, `resume_ready`, `done`, or `error`)
   400:
-    description: Content is required
-    schema:
-      type: object
-      properties:
-        status: {type: integer, example: 400}
-        error: {type: string, example: "content is required"}
+    description: Validation error (e.g. SEARCH_INPUT_REQUIRED, INTERVIEW_JOB_REQUIRED, RESUME_INPUT_CONFLICT, JOB_INPUT_CONFLICT)
   401:
     description: Missing or invalid JWT token
+  402:
+    description: Insufficient coins (`INSUFFICIENT_COINS`)
   404:
-    description: Chat not found
-    schema:
-      type: object
-      properties:
-        status: {type: integer, example: 404}
-        error: {type: string, example: "chat not found"}
-  500:
-    description: Internal server error
-    schema:
-      type: object
-      properties:
-        status: {type: integer, example: 500}
-        error: {type: string}
+    description: Chat, resume, or job not found
+  409:
+    description: Conflict (`DRAFT_VERSION_CONFLICT`, `PRICE_CHANGED`, `STALE_QUESTION`, `IDEMPOTENCY_CONFLICT`, `IN_PROGRESS`)
+  503:
+    description: Billing not configured (`BILLING_NOT_CONFIGURED`)

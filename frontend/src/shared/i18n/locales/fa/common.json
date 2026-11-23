@@ -58,7 +58,11 @@
 		"reviews": "نظرات :",
 		"reviewParticipants": "({{count}} شرکت کننده)",
 		"requirements": "نیازمندی‌ها:",
-		"emptyValue": "—"
+		"emptyValue": "—",
+		"practiceInterview": "تمرین مصاحبه برای این موقعیت",
+		"searchRelevance": "میزان ارتباط جستجو",
+		"resumeMatch": "تطابق رزومه",
+		"startInterviewFailed": "ایجاد چت مصاحبه آزمایشی با خطا مواجه شد."
 	},
 	"validation": {
 		"required": "{{label}} الزامی است.",

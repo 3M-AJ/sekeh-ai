@@ -62,6 +62,37 @@ class User(db.Model):
         cascade="all, delete-orphan"
     )
 
+    wallet = db.relationship(
+        "UserWallet",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    wallet_reservations = db.relationship(
+        "WalletReservation",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    wallet_ledger = db.relationship(
+        "WalletLedger",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    idempotency_records = db.relationship(
+        "IdempotencyRecord",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    workflow_operations = db.relationship(
+        "WorkflowOperation",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
     def to_dict(self):
         return {
             "user_id": self.user_id,

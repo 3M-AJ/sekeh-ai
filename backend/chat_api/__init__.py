@@ -20,17 +20,25 @@ def _get_allowed_origins():
         ]
     return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
 
-def create_app():
+
+def create_app(config_overrides: dict | None = None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    if config_overrides:
+        app.config.update(config_overrides)
+
+    # Avoid SQLite pool_pre_ping / pool_recycle issues if overridden in tests
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI") or ""
+    if uri.startswith("sqlite:"):
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {}
 
     allowed_origins = _get_allowed_origins()
 
     CORS(
         app,
         resources={r"/api/*": {"origins": allowed_origins}},
-        allow_headers=["Content-Type", "Authorization"],
-        expose_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
+        expose_headers=["Content-Type", "Content-Disposition"],
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         max_age=86400,
         supports_credentials=False,
@@ -79,7 +87,7 @@ def create_app():
     def jwt_revoked_token(jwt_header, jwt_payload):
         return jsonify({"error": "token revoked"}), 401
 
-    # ثبت بلوپرینت‌ها
+    # Register blueprints
     from .routes.auth import auth_bp
     from .routes.chat import chat_bp
     from .routes.message import message_bp
@@ -87,7 +95,8 @@ def create_app():
     from .routes.admin import admin_bp
     from .routes.resume import resume_bp
     from .routes.users import users_bp
-    from .routes.bookmark import bookmark_bp          # ← جدید
+    from .routes.bookmark import bookmark_bp
+    from .routes.jobs import jobs_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(chat_bp, url_prefix="/api")
@@ -96,12 +105,14 @@ def create_app():
     app.register_blueprint(admin_bp, url_prefix="/api")
     app.register_blueprint(resume_bp, url_prefix="/api")
     app.register_blueprint(users_bp, url_prefix="/api")
-    app.register_blueprint(bookmark_bp, url_prefix="/api")  # ← جدید
+    app.register_blueprint(bookmark_bp, url_prefix="/api")
+    app.register_blueprint(jobs_bp, url_prefix="/api")
 
     with app.app_context():
-        with db.engine.connect() as conn:
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
-            conn.commit()
+        if db.engine.dialect.name == "postgresql":
+            with db.engine.connect() as conn:
+                conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
+                conn.commit()
         db.create_all()
 
     return app

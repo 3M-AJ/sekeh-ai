@@ -58,7 +58,11 @@
 		"reviews": "Reviews:",
 		"reviewParticipants": "({{count}} reviews)",
 		"requirements": "Requirements:",
-		"emptyValue": "—"
+		"emptyValue": "—",
+		"practiceInterview": "Practice Interview for This Position",
+		"searchRelevance": "Search relevance",
+		"resumeMatch": "Resume match",
+		"startInterviewFailed": "Failed to create mock interview chat."
 	},
 	"validation": {
 		"required": "{{label}} is required.",

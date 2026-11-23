@@ -68,7 +68,38 @@
 		"unreadableResponse": "Could not read a response from the server.",
 		"busy": "A message is already being sent or received. Stop the current response first.",
 		"resumeUnavailable": "The selected resume was unavailable. Please try again.",
-		"messageFieldName": "Message"
+		"messageFieldName": "Message",
+		"selectModeTitle": "Choose a chat mode",
+		"createFailed": "Failed to create a new chat.",
+		"draftUpdateFailed": "Failed to update draft attachments.",
+		"loadJobsFailed": "Failed to load job postings.",
+		"resumeReadyTitle": "Your resume is ready",
+		"resumePreviewHeading": "Resume preview",
+		"confirmResume": "Confirm & save resume",
+		"jobSearchPlaceholder": "Paste your resume or tell us what kind of job you're looking for...",
+		"resumeBuilderPlaceholder": "Describe your target role, skills, or experience...",
+		"interviewDraftPlaceholder": "Optional note before starting the interview...",
+		"interviewAnswerPlaceholder": "Type your answer to the interview question...",
+		"searchCompletedNote": "This job search is complete. Create a new chat to run another search.",
+		"interviewCompletedNote": "This mock interview is complete. Create a new chat to practice again.",
+		"modes": {
+			"general": {
+				"title": "General Chat",
+				"desc": "Open Q&A on career paths, job market insights, and advice."
+			},
+			"resume_builder": {
+				"title": "Resume Builder",
+				"desc": "Step-by-step conversational resume builder with preview and PDF download."
+			},
+			"job_search": {
+				"title": "Job Search",
+				"desc": "Match real job postings using a saved resume, pasted text, or search criteria."
+			},
+			"interview": {
+				"title": "Mock Interview",
+				"desc": "Practice with a catalog or manual job posting and receive an evidence-based report."
+			}
+		}
 	},
 	"profile": {
 		"pageTitle": "Profile",

@@ -30,7 +30,10 @@ class Resume(db.Model):
         nullable=False
     )
 
-    user = db.relationship("User", backref="resumes")
+    user = db.relationship(
+        "User",
+        backref=db.backref("resumes", cascade="all, delete-orphan"),
+    )
 
     def __repr__(self):
         return f"<Resume {self.id} - {self.title}>"

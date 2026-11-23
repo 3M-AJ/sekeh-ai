@@ -1,5 +1,9 @@
-import psycopg2
-from pgvector.psycopg2 import register_vector
+try:
+    import psycopg2
+    from pgvector.psycopg2 import register_vector
+except ImportError:  # pragma: no cover - optional when running against SQLite
+    psycopg2 = None
+    register_vector = None
 from config import Config
 
 from .embeddings import get_embedding, cosine_similarity, clamp_percent
@@ -59,7 +63,9 @@ def build_cards(top_jobs, reviews_map, max_req_items: int = 6):
         req_list = normalize_requirements(job.get("requirements"), job.get("raw_text") or "", max_items=max_req_items)
         cn = clean_company_name(job.get("company_name"))
         cards.append({
+            "job_id": job.get("job_id"),
             "title": job.get("job_title"),
+            "job_title": job.get("job_title"),
             "company_name": job.get("company_name"),
             "location": job.get("location"),
             "paycheck": job.get("paycheck"),
@@ -99,6 +105,8 @@ def build_jobs_text_for_prompt(top_jobs, reviews_map) -> str:
 
 
 def open_conn():
+    if psycopg2 is None or register_vector is None:
+        raise RuntimeError("psycopg2/pgvector is required for direct PostgreSQL connections")
     conn = psycopg2.connect(Config.SQLALCHEMY_DATABASE_URI, connect_timeout=8)
     register_vector(conn)
     return conn

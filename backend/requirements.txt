@@ -9,5 +9,9 @@ requests
 psycopg2
 numpy
 pgvector
-flasgger 
+flasgger
 setuptools
+fpdf2
+arabic-reshaper
+python-bidi
+pytest

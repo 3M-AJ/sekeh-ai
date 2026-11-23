@@ -1,0 +1,24 @@
+Download resume as PDF
+---
+tags:
+  - Resume
+summary: Download an owned resume as an RTL-compatible Persian PDF
+description: >
+  Generates and streams an application-controlled PDF document for a resume owned by the
+  authenticated user. Returns `application/pdf` with `Content-Disposition: attachment`.
+security:
+  - BearerAuth: []
+produces:
+  - application/pdf
+parameters:
+  - in: path
+    name: resume_id
+    type: integer
+    required: true
+responses:
+  200:
+    description: PDF file attachment
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Resume not found or owned by another user

@@ -5,11 +5,35 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or str(raw).strip() == "":
+        return default
+    return int(raw)
+
+
+def _env_optional_int(name: str):
+    raw = os.getenv(name)
+    if raw is None or str(raw).strip() == "":
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or str(raw).strip() == "":
+        return default
+    return float(raw)
+
+
 class Config:
     # =========================
     # Flask
     # =========================
-    SECRET_KEY = os.getenv("SECRET_KEY")
+    SECRET_KEY = os.getenv("SECRET_KEY") or "dev-secret-key-change-me"
 
     # =========================
     # Database
@@ -21,7 +45,7 @@ class Config:
         _database_url = "postgresql+psycopg2://" + _database_url[len("postgresql://") :]
     elif _database_url.startswith("postgres://"):
         _database_url = "postgresql+psycopg2://" + _database_url[len("postgres://") :]
-    SQLALCHEMY_DATABASE_URI = _database_url
+    SQLALCHEMY_DATABASE_URI = _database_url or "sqlite:///sekeh_local.db"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     # The remote PostgreSQL server may close idle connections. Validate a
     # pooled connection before using it and recycle connections periodically.
@@ -33,12 +57,12 @@ class Config:
     # =========================
     # JWT
     # =========================
-    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or "dev-jwt-secret-change-me"
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(
-        minutes=int(os.getenv("JWT_ACCESS_MINUTES"))
+        minutes=_env_int("JWT_ACCESS_MINUTES", 60)
     )
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(
-        days=int(os.getenv("JWT_REFRESH_DAYS"))
+        days=_env_int("JWT_REFRESH_DAYS", 7)
     )
 
     JWT_TOKEN_LOCATION = ["headers"]
@@ -49,14 +73,14 @@ class Config:
     # OpenAI-compatible Chat LLM
     # =========================
     LLM_BASE_URL = os.getenv("LLM_BASE_URL")
-    LLM_CHAT_ENDPOINT = os.getenv("LLM_CHAT_ENDPOINT")
-    LLM_API_KEY = os.getenv("LLM_API_KEY") 
+    LLM_CHAT_ENDPOINT = os.getenv("LLM_CHAT_ENDPOINT") or "/v1/chat/completions"
+    LLM_API_KEY = os.getenv("LLM_API_KEY")
     LLM_MODEL = os.getenv("LLM_MODEL")
 
     # Generation settings
-    LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE"))
-    LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS"))
-    LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT"))
+    LLM_TEMPERATURE = _env_float("LLM_TEMPERATURE", 0.3)
+    LLM_MAX_TOKENS = _env_int("LLM_MAX_TOKENS", 1200)
+    LLM_TIMEOUT = _env_int("LLM_TIMEOUT", 60)
 
     @classmethod
     def llm_chat_url(cls) -> str:
@@ -74,6 +98,34 @@ class Config:
     # Embedding (Qom)
     # =========================
     EMBED_BASE_URL = os.getenv("EMBED_BASE_URL")
-    EMBED_MODEL = os.getenv("EMBED_MODEL")
-    EMBED_EXPECTED_DIM = int(os.getenv("EMBED_EXPECTED_DIM"))
-    EMBED_TIMEOUT = int(os.getenv("EMBED_TIMEOUT"))
+    EMBED_MODEL = os.getenv("EMBED_MODEL") or "bge-m3"
+    EMBED_EXPECTED_DIM = _env_int("EMBED_EXPECTED_DIM", 1024)
+    EMBED_TIMEOUT = _env_int("EMBED_TIMEOUT", 30)
+
+    # =========================
+    # Independent Modes, Billing, Limits
+    # =========================
+    # BILLING_MODE must be explicitly "disabled" (free dev/test mode) or
+    # "enabled" (requires JOB_SEARCH_COST_COINS > 0). Leaving it unset returns
+    # a configuration error on paid job search rather than silently running free.
+    BILLING_MODE = (os.getenv("BILLING_MODE") or "disabled").strip().lower()
+    JOB_SEARCH_COST_COINS = _env_optional_int("JOB_SEARCH_COST_COINS")
+    BILLING_PRICE_VERSION = os.getenv("BILLING_PRICE_VERSION") or "v1"
+    RESERVATION_TTL_SECONDS = _env_int("RESERVATION_TTL_SECONDS", 300)
+
+    # Mock interview defaults
+    INTERVIEW_MAX_MAIN_QUESTIONS = _env_int("INTERVIEW_MAX_MAIN_QUESTIONS", 5)
+    INTERVIEW_MAX_FOLLOWUPS_PER_QUESTION = _env_int(
+        "INTERVIEW_MAX_FOLLOWUPS_PER_QUESTION", 1
+    )
+
+    # Input length limits
+    MAX_INPUT_CHARS = _env_int("MAX_INPUT_CHARS", 12000)
+    MAX_RESUME_TEXT_CHARS = _env_int("MAX_RESUME_TEXT_CHARS", 12000)
+    MAX_MANUAL_JOB_TITLE_CHARS = _env_int("MAX_MANUAL_JOB_TITLE_CHARS", 200)
+    MAX_MANUAL_JOB_DESC_CHARS = _env_int("MAX_MANUAL_JOB_DESC_CHARS", 8000)
+
+    # Explicit dev/test static mock flag (disabled by default)
+    ALLOW_DEV_STATIC_MOCK = (
+        os.getenv("ALLOW_DEV_STATIC_MOCK", "false").strip().lower() == "true"
+    )

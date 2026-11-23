@@ -28,12 +28,18 @@ const EMPTY_MESSAGES: MessageObject[] = [];
 
 export function useChatMessages(chatId?: string) {
 	const isChatReady = Boolean(chatId);
-	const { data, isLoading } = useCustomQuery({
+	const { data, isLoading, refetch } = useCustomQuery({
 		key: ["chatMessages", chatId],
 		func: () => chatAPI.allMessages(chatId ?? ""),
 		options: { enabled: isChatReady },
 	});
+	const chat = data?.data.chat ?? null;
+	const draft = data?.data.draft ?? null;
+	const interviewState = data?.data.interview_state ?? null;
+	const interviewJob = data?.data.interview_job ?? null;
+	const resumeBuilderState = data?.data.resume_builder_state ?? null;
 	const serverMessages = data?.data.messages ?? EMPTY_MESSAGES;
+
 	const [localMessages, setLocalMessages] = useState<MessageObject[]>([]);
 	const [activeExchange, setActiveExchange] = useState<ActiveExchange | null>(
 		null,
@@ -48,6 +54,8 @@ export function useChatMessages(chatId?: string) {
 		assistantStreamingText,
 		jobs,
 		streamError,
+		resumeReady,
+		liveInterviewState,
 	} = stream;
 
 	const activeUserMessageId = isBusy
@@ -84,13 +92,17 @@ export function useChatMessages(chatId?: string) {
 		) {
 			return null;
 		}
-		return buildAssistantMessage({
+		const msg = buildAssistantMessage({
 			exchange: activeExchange,
 			status,
 			streamingText: assistantStreamingText,
 			jobs,
 			streamError,
 		});
+		if (msg && resumeReady) {
+			msg.resume_card = resumeReady;
+		}
+		return msg;
 	}, [
 		activeExchange,
 		requestAccepted,
@@ -98,6 +110,7 @@ export function useChatMessages(chatId?: string) {
 		assistantStreamingText,
 		jobs,
 		streamError,
+		resumeReady,
 	]);
 
 	useEffect(() => {
@@ -164,6 +177,7 @@ export function useChatMessages(chatId?: string) {
 			streamError,
 		});
 		if (!message) return null;
+		if (resumeReady) message.resume_card = resumeReady;
 		const existsOnServer = serverMessages.some((serverMessage) =>
 			messagesHaveEquivalentContent(message, serverMessage),
 		);
@@ -175,6 +189,7 @@ export function useChatMessages(chatId?: string) {
 		assistantStreamingText,
 		jobs,
 		streamError,
+		resumeReady,
 		localMessages,
 		serverMessages,
 	]);
@@ -183,13 +198,21 @@ export function useChatMessages(chatId?: string) {
 		isLoading &&
 		serverMessages.length === 0 &&
 		visibleLocalMessages.length === 0;
+
 	const showEmptyState =
 		!showLoadingMessages &&
 		visibleMessages.length === 0 &&
-		!liveAssistantMessage;
+		!liveAssistantMessage &&
+		(!chat || (chat.mode ?? "general") === "general");
 
 	return {
 		...stream,
+		chat,
+		draft,
+		interviewState: liveInterviewState ?? interviewState,
+		interviewJob,
+		resumeBuilderState,
+		refetchMessages: refetch,
 		localMessages,
 		setLocalMessages,
 		activeExchange,

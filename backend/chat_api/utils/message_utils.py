@@ -3,14 +3,26 @@ from chat_api.models import Message
 
 
 def message_dto(m: Message) -> dict:
-    return {
+    meta = getattr(m, "meta_json", None) or {}
+    dto = {
         "message_id": m.message_id,
         "content": m.content,
         "created_at": m.created_at.isoformat() if m.created_at else None,
         "role": m.role,
-        "job_cards": None,  # توسط message_dto_list پر می‌شود
-        "is_marked": None,  # توسط message_dto_list پر می‌شود (برای پیام‌های assistant)
+        "job_cards": None,  # populated by message_dto_list
+        "is_marked": None,  # populated by message_dto_list (for assistant messages)
     }
+    if meta:
+        dto["meta"] = meta
+        if "resume_card" in meta:
+            dto["resume_card"] = meta["resume_card"]
+        if "resume_preview" in meta:
+            dto["resume_preview"] = meta["resume_preview"]
+        if "interview_state" in meta:
+            dto["interview_state"] = meta["interview_state"]
+        if "rank_basis" in meta:
+            dto["rank_basis"] = meta["rank_basis"]
+    return dto
 
 
 def sse(event: str, payload: dict):

@@ -1,15 +1,14 @@
-import json
 from datetime import datetime, timezone
-from ..extensions import db
+from ..extensions import db, BIGINT_ID
 
 
 class JobCard(db.Model):
     __tablename__ = "job_cards"
 
-    id = db.Column(db.BigInteger, primary_key=True)
+    id = db.Column(BIGINT_ID, primary_key=True)
 
     message_id = db.Column(
-        db.BigInteger,
+        BIGINT_ID,
         db.ForeignKey("messages.message_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
@@ -25,7 +24,10 @@ class JobCard(db.Model):
         nullable=False,
     )
 
-    message = db.relationship("Message", backref="job_cards")
+    message = db.relationship(
+        "Message",
+        backref=db.backref("job_cards", cascade="all, delete-orphan"),
+    )
 
     def to_dict(self):
         return {

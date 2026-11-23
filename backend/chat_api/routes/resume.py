@@ -1,8 +1,10 @@
-from flask import Blueprint, request, jsonify
+from urllib.parse import quote
+from flask import Blueprint, request, jsonify, Response
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from chat_api.extensions import db
 from chat_api.models.resume import Resume
+from chat_api.service.pdf_service import generate_resume_pdf
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
 resume_bp = Blueprint("resume", __name__)
@@ -192,3 +194,32 @@ def import_resume_content(resume_id):
         return jsonify({"error": "resume not found"}), 404
 
     return jsonify({"data": {"content": resume.content}}), 200
+
+
+# -------------------------
+# download resume as PDF
+# -------------------------
+@resume_bp.route("/resumes/<int:resume_id>/download", methods=["GET"])
+@swag_from(doc("resume", "download_resume.yml"))
+@jwt_required()
+def download_resume(resume_id):
+    user_id = int(get_jwt_identity())
+
+    resume = Resume.query.filter_by(id=resume_id, user_id=user_id).first()
+    if not resume:
+        return jsonify({"error": "resume not found"}), 404
+
+    pdf_bytes = generate_resume_pdf(resume.title, resume.content)
+    ascii_name = f"resume-{resume.id}.pdf"
+    utf8_name = quote(f"{resume.title or ascii_name}.pdf")
+
+    return Response(
+        pdf_bytes,
+        status=200,
+        mimetype="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{utf8_name}',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

@@ -3,19 +3,21 @@ from flask import jsonify
 
 def api_ok(data=None, message="ok", http_status=200):
     payload = {
-        "status": http_status, 
-        "message": message, 
-        "data": data
+        "status": http_status,
+        "message": message,
+        "data": data,
     }
     return jsonify(payload), http_status
 
 
-def api_error(message="error", http_status=400, data=None):
+def api_error(message="error", http_status=400, data=None, code=None):
     payload = {
-        "status": http_status, 
-        "error": message, 
-        "data": data
+        "status": http_status,
+        "error": message,
+        "data": data,
     }
+    if code:
+        payload["code"] = code
     return jsonify(payload), http_status
 
 

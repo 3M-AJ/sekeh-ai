@@ -2,36 +2,50 @@ Create chat
 ---
 tags:
   - Chat
-summary: Create a new chat for the authenticated user
+summary: Create a new chat in general, resume_builder, job_search, or interview mode
+description: >
+  Creates a new independent chat. Legacy requests with an empty body or `{"mode":"general"}`
+  create a general chat without requiring `Idempotency-Key`. Specialized modes (`resume_builder`,
+  `job_search`, `interview`) require the `Idempotency-Key` header and return both `data.chat`
+  and `data.draft`. Chat creation never calls an LLM, computes embeddings, inserts messages,
+  or deducts coins.
 security:
   - BearerAuth: []
-responses:
-  201:
-    description: Chat created successfully
+parameters:
+  - in: header
+    name: Idempotency-Key
+    type: string
+    required: false
+    description: Required for resume_builder, job_search, and interview modes
+  - in: body
+    name: body
+    required: false
     schema:
       type: object
       properties:
-        status:
-          type: integer
-          example: 201
-        message:
+        mode:
           type: string
-          example: chat created
-        data:
-          type: object
-          properties:
-            chat:
-              type: object
-              properties:
-                chat_id:
-                  type: integer
-                title:
-                  type: string
-                created_at:
-                  type: string
-                  format: date-time
-                updated_at:
-                  type: string
-                  format: date-time
+          enum: [general, resume_builder, job_search, interview]
+          default: general
+        title:
+          type: string
+        resume_id:
+          type: integer
+          description: Optional in job_search and interview modes (must belong to current user)
+        job_id:
+          type: integer
+          description: Optional in interview mode (must resolve to an accessible catalog job)
+        source_search_chat_id:
+          type: integer
+          description: Optional provenance in interview mode (requires job_id)
+responses:
+  201:
+    description: Chat created successfully
+  400:
+    description: Invalid JSON, unknown mode, missing Idempotency-Key, or incompatible fields
   401:
     description: Missing or invalid JWT token
+  404:
+    description: Referenced resume, job, or source search chat not found
+  409:
+    description: Idempotency-Key conflict or in-progress duplicate request

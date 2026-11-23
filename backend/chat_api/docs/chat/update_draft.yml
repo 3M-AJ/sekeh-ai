@@ -1,0 +1,44 @@
+Update chat draft attachments
+---
+tags:
+  - Chat
+summary: Select, replace, or remove saved resume/job attachments in a draft chat
+description: >
+  Updates `resume_id` (job_search or interview) and/or `job_id` (interview) while the chat
+  is still in `draft` status. Requires `draft_version` for optimistic concurrency control.
+  Passing `null` removes the attachment; omitting a field leaves it unchanged.
+security:
+  - BearerAuth: []
+parameters:
+  - in: path
+    name: chat_id
+    type: integer
+    required: true
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - draft_version
+      properties:
+        draft_version:
+          type: integer
+          example: 1
+        resume_id:
+          type: integer
+          x-nullable: true
+        job_id:
+          type: integer
+          x-nullable: true
+responses:
+  200:
+    description: Draft updated successfully with incremented draft_version
+  400:
+    description: Invalid payload or incompatible field for mode
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Chat, resume, or job not found
+  409:
+    description: Stale draft_version or chat already started

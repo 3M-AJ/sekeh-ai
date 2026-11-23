@@ -1,11 +1,11 @@
 from datetime import datetime, timezone
-from ..extensions import db
+from ..extensions import db, BIGINT_ID
 
 
 class Bookmark(db.Model):
     __tablename__ = "bookmarks"
 
-    id = db.Column(db.BigInteger, primary_key=True)
+    id = db.Column(BIGINT_ID, primary_key=True)
 
     user_id = db.Column(
         db.Integer,
@@ -31,7 +31,10 @@ class Bookmark(db.Model):
         index=True,
     )
 
-    user = db.relationship("User", backref="bookmarks")
+    user = db.relationship(
+        "User",
+        backref=db.backref("bookmarks", cascade="all, delete-orphan"),
+    )
 
     __table_args__ = (
         db.UniqueConstraint("user_id", "job_url", name="uq_bookmark_user_job"),
