@@ -1,6 +1,5 @@
-import { useRef, useState } from "react";
-import { Bookmark, LoaderCircle, Mic } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useState } from "react";
+import { Bookmark } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -9,10 +8,6 @@ import type { Job } from "@/shared/types";
 
 // Services
 import { MarkAPI } from "@/apps/user/features/marks/service/marksService";
-import {
-	chatAPI,
-	createIdempotencyKey,
-} from "@/apps/user/features/chat/service/chatService";
 
 // Components
 import MatchCircle from "@/shared/components/jobs/MatchCircle";
@@ -33,11 +28,8 @@ interface JobCardProps extends Job {
 
 export default function JobCard(props: JobCardProps) {
 	const { t } = useTranslation("common");
-	const navigate = useNavigate();
 	const [showDetails, setShowDetails] = useState(false);
 	const [saved, setSaved] = useState(props.bookmarked ?? false);
-	const [startingInterview, setStartingInterview] = useState(false);
-	const interviewKeyRef = useRef<string | null>(null);
 	const queryClient = useQueryClient();
 	const { markCard } = MarkAPI;
 	const { mutate: mark } = useCustomMutation(markCard, {
@@ -57,37 +49,6 @@ export default function JobCard(props: JobCardProps) {
 		(props.rank_basis === "search_relevance"
 			? t("jobs.searchRelevance", { defaultValue: "میزان ارتباط جستجو" })
 			: t("jobs.resumeMatch", { defaultValue: "تطابق رزومه" }));
-
-	async function handleStartInterviewShortcut() {
-		if (!props.job_id || startingInterview) return;
-		setStartingInterview(true);
-		const key =
-			interviewKeyRef.current ?? createIdempotencyKey(`iv-job-${props.job_id}`);
-		interviewKeyRef.current = key;
-		try {
-			const res = await chatAPI.newChat(
-				{
-					mode: "interview",
-					job_id: props.job_id,
-					...(props.sourceSearchChatId
-						? { source_search_chat_id: props.sourceSearchChatId }
-						: {}),
-				},
-				key,
-			);
-			interviewKeyRef.current = null;
-			await queryClient.invalidateQueries({ queryKey: ["chatHistory"] });
-			navigate(`/chats/${res.data.chat.chat_id}`);
-		} catch {
-			toast.error(
-				t("jobs.startInterviewFailed", {
-					defaultValue: "ایجاد چت مصاحبه آزمایشی با خطا مواجه شد.",
-				}),
-			);
-		} finally {
-			setStartingInterview(false);
-		}
-	}
 
 	return (
 		<div className="flex min-h-75 w-full flex-col justify-between gap-2.5 rounded-lg border border-border bg-background px-2.5 py-2">
@@ -120,61 +81,37 @@ export default function JobCard(props: JobCardProps) {
 				<OverView requirements={props.requirements} />
 			)}
 
-			<div className="flex flex-col gap-1.5">
-				{props.job_id ? (
-					<Button
-						type="button"
-						variant="primary"
-						disabled={startingInterview}
-						onClick={() => void handleStartInterviewShortcut()}
-						className="h-7 w-full rounded-full text-xs">
-						{startingInterview ? (
-							<LoaderCircle className="size-3.5 animate-spin" />
-						) : (
-							<>
-								<Mic className="size-3.5" />
-								<span>
-									{t("jobs.practiceInterview", {
-										defaultValue: "تمرین مصاحبه برای این موقعیت",
-									})}
-								</span>
-							</>
+			<div className="flex h-7 shrink-0 items-center justify-between gap-2 text-xs">
+				<Button
+					onClick={() => setShowDetails((prev) => !prev)}
+					disabled={!props.company_reviews && !props.paycheck}
+					className="h-full w-full rounded-full text-xs">
+					{showDetails ? t("jobs.back") : t("jobs.details")}
+				</Button>
+
+				<Button
+					variant="outline"
+					onClick={() =>
+						window.open(props.job_url, "_blank", "noopener,noreferrer")
+					}
+					className="h-full w-full rounded-full text-xs">
+					{t("jobs.link")}
+				</Button>
+
+				<button
+					type="button"
+					onClick={() => mark(props)}
+					aria-label={t("jobs.bookmark", { defaultValue: "Bookmark job" })}
+					aria-pressed={saved}
+					className="cursor-pointer rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+					<Bookmark
+						strokeWidth={1.5}
+						className={cn(
+							"size-5 text-primary-action",
+							saved && "fill-primary-action/60",
 						)}
-					</Button>
-				) : null}
-
-				<div className="flex h-7 shrink-0 items-center justify-between gap-2 text-xs">
-					<Button
-						onClick={() => setShowDetails((prev) => !prev)}
-						disabled={!props.company_reviews && !props.paycheck}
-						className="h-full w-full rounded-full text-xs">
-						{showDetails ? t("jobs.back") : t("jobs.details")}
-					</Button>
-
-					<Button
-						variant="outline"
-						onClick={() =>
-							window.open(props.job_url, "_blank", "noopener,noreferrer")
-						}
-						className="h-full w-full rounded-full text-xs">
-						{t("jobs.link")}
-					</Button>
-
-					<button
-						type="button"
-						onClick={() => mark(props)}
-						aria-label={t("jobs.bookmark", { defaultValue: "Bookmark job" })}
-						aria-pressed={saved}
-						className="cursor-pointer rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-						<Bookmark
-							strokeWidth={1.5}
-							className={cn(
-								"size-5 text-primary-action",
-								saved && "fill-primary-action/60",
-							)}
-						/>
-					</button>
-				</div>
+					/>
+				</button>
 			</div>
 		</div>
 	);

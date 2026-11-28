@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import {
 	BriefcaseBusiness,
 	ChevronDown,
@@ -20,7 +20,13 @@ import Message from "@/apps/user/features/chat/components/ChatMessage";
 import NewChatDialog from "@/apps/user/features/chat/components/NewChatDialog";
 import ResumeModal from "@/apps/user/features/resume/components/ResumePickerDialog";
 import { ChatMessagesSkeleton } from "@/shared/components/feedback/Skeleton";
+import Badge from "@/shared/components/ui/Badge";
 import Button from "@/shared/components/ui/Button";
+import {
+	isChatModeDisabled,
+	modeBadgeVariant,
+} from "@/apps/user/features/chat/utils/modeBadge";
+import type { ChatMode } from "@/apps/user/features/chat/types";
 
 // Hooks & Services
 import { useChatPage } from "@/apps/user/features/chat/hooks";
@@ -63,12 +69,16 @@ export default function ChatPage() {
 		abort,
 	} = useChatPage();
 
-	const mode = chat?.mode ?? "general";
+	const mode = (chat?.mode ?? "general") as ChatMode;
 	const workflowStatus = chat?.workflow_status ?? "active";
 	const isDraft = workflowStatus === "draft";
 	const isCompleted =
 		(mode === "job_search" || mode === "interview") &&
 		workflowStatus === "completed";
+
+	if (chat && isChatModeDisabled(mode)) {
+		return <Navigate to="/chats" replace />;
+	}
 
 	// Local unsent composer memory (not persisted in localStorage)
 	const [showResumeTextBox, setShowResumeTextBox] = useState(false);
@@ -272,8 +282,8 @@ export default function ChatPage() {
 
 	return (
 		<div className="relative flex h-full flex-col">
-			{/* Header bar with Back + Mode badge */}
-			<menu className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/80 px-4 py-2.5">
+			{/* Header bar with Back + Mode badge + title */}
+			<menu className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/80 px-4 py-2.5">
 				<Link
 					to="/chats"
 					className="group flex items-center justify-center gap-1 rounded-lg border-2 border-primary-action bg-surface px-3 py-0.5 transition-all duration-150 hover:bg-primary-action">
@@ -282,10 +292,10 @@ export default function ChatPage() {
 					</p>
 				</Link>
 
-				<div dir="rtl" className="flex items-center gap-2">
-					<span className="rounded-full border border-accent/40 bg-accent/10 px-3 py-0.5 text-xs font-semibold text-accent">
+				<div dir="rtl" className="flex min-w-0 items-center gap-2">
+					<Badge variant={modeBadgeVariant(mode)} className="text-xs">
 						{t(`chat.modes.${mode}.title`, { defaultValue: mode })}
-					</span>
+					</Badge>
 					{chat?.title ? (
 						<span className="max-w-52 truncate text-sm font-semibold text-primary-text">
 							{chat.title}

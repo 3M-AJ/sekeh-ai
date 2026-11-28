@@ -17,14 +17,17 @@ import {
 	createIdempotencyKey,
 } from "@/apps/user/features/chat/service/chatService";
 import type { ChatMode } from "@/apps/user/features/chat/types";
+import { isChatModeDisabled } from "@/apps/user/features/chat/utils/modeBadge";
 
 // Components
+import Badge from "@/shared/components/ui/Badge";
 import Dialog from "@/shared/components/ui/Dialog";
 import GrowableButton from "@/shared/components/ui/GrowableButton";
 
 // Hooks
 import { useDialogContext } from "@/app/contexts/useDialogContext";
 import { toast } from "@/shared/lib/toast";
+import { cn } from "@/shared/lib/cn";
 
 const MODE_OPTIONS: Array<{
 	mode: ChatMode;
@@ -69,7 +72,7 @@ export default function NewChatDialog() {
 	const keyByModeRef = useRef<Partial<Record<ChatMode, string>>>({});
 
 	async function handleSelectMode(mode: ChatMode) {
-		if (creatingMode) return;
+		if (creatingMode || isChatModeDisabled(mode)) return;
 		setCreatingMode(mode);
 
 		const idemKey =
@@ -84,7 +87,11 @@ export default function NewChatDialog() {
 			dialog.closeDialog();
 			navigate(`/chats/${chat.chat_id}`);
 		} catch {
-			toast.error(t("chat.createFailed", { defaultValue: "ایجاد چت جدید با خطا مواجه شد." }));
+			toast.error(
+				t("chat.createFailed", {
+					defaultValue: "ایجاد چت جدید با خطا مواجه شد.",
+				}),
+			);
 		} finally {
 			setCreatingMode(null);
 		}
@@ -92,7 +99,9 @@ export default function NewChatDialog() {
 
 	return (
 		<Dialog
-			title={t("chat.selectModeTitle", { defaultValue: "انتخاب حالت گفتگوی جدید" })}
+			title={t("chat.selectModeTitle", {
+				defaultValue: "انتخاب حالت گفتگوی جدید",
+			})}
 			trigger={
 				<GrowableButton
 					label={t("chat.newChat")}
@@ -107,13 +116,29 @@ export default function NewChatDialog() {
 			<div dir="rtl" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				{MODE_OPTIONS.map(({ mode, icon: Icon, titleKey, descKey }) => {
 					const isLoading = creatingMode === mode;
+					const isDisabledMode = isChatModeDisabled(mode);
+					const isBlocked =
+						isDisabledMode || (Boolean(creatingMode) && !isLoading);
+
 					return (
 						<button
 							key={mode}
 							type="button"
-							disabled={Boolean(creatingMode)}
-							onClick={() => void handleSelectMode(mode)}
-							className="flex cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-surface p-4 text-right transition-all duration-150 hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60">
+							aria-disabled={isBlocked || isLoading}
+							aria-busy={isLoading}
+							onClick={() => {
+								if (isBlocked || isLoading) return;
+								void handleSelectMode(mode);
+							}}
+							className={cn(
+								"flex cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-surface p-4 text-right transition-all duration-150",
+								!creatingMode &&
+									!isDisabledMode &&
+									"hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+								isBlocked && "pointer-events-none opacity-60",
+								isLoading && "pointer-events-none",
+								isDisabledMode && "opacity-60",
+							)}>
 							<div className="flex w-full items-center justify-between gap-2">
 								<span className="flex size-9 items-center justify-center rounded-lg bg-accent/10 text-accent">
 									{isLoading ? (
@@ -122,9 +147,18 @@ export default function NewChatDialog() {
 										<Icon className="size-5" />
 									)}
 								</span>
-								<span className="text-base font-bold text-primary-text">
-									{t(titleKey)}
-								</span>
+								<div className="flex flex-col items-end gap-1">
+									<span className="text-base font-bold text-primary-text">
+										{t(titleKey)}
+									</span>
+									{isDisabledMode ? (
+										<Badge variant="warning">
+											{t("chat.comingSoon", {
+												defaultValue: "Coming Soon",
+											})}
+										</Badge>
+									) : null}
+								</div>
 							</div>
 							<p className="text-xs leading-relaxed text-text-muted">
 								{t(descKey)}

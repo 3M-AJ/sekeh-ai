@@ -70,6 +70,7 @@
 		"resumeUnavailable": "The selected resume was unavailable. Please try again.",
 		"messageFieldName": "Message",
 		"selectModeTitle": "Choose a chat mode",
+		"comingSoon": "Coming Soon",
 		"createFailed": "Failed to create a new chat.",
 		"draftUpdateFailed": "Failed to update draft attachments.",
 		"loadJobsFailed": "Failed to load job postings.",
