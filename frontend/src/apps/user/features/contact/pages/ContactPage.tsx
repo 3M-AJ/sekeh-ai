@@ -1,4 +1,4 @@
-import { Mail, BookOpen, GraduationCap, Github } from "lucide-react";
+import { Mail, BookOpen, GraduationCap, Cloud } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 // Components
@@ -38,7 +38,7 @@ export default function ContactPage() {
 
 				<div className="flex flex-col gap-4 rounded-lg border border-border bg-background p-5">
 					<div className="flex items-center gap-3">
-						<Github className="size-5 text-primary-action" />
+						<Cloud className="size-5 text-primary-action" />
 						<div>
 							<p className="font-semibold text-primary-text">
 								{t("contact.githubTitle")}
