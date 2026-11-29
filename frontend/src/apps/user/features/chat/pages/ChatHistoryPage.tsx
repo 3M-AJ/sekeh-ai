@@ -1,9 +1,6 @@
 import { MessageSquareText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-// Services
-import { chatAPI } from "@/apps/user/features/chat/service/chatService";
-
 // Components
 import NewChatDialog from "@/apps/user/features/chat/components/NewChatDialog";
 import HistoryCard from "@/apps/user/features/chat/components/ChatHistoryCard";
@@ -13,17 +10,11 @@ import EmptyState from "@/shared/components/feedback/EmptyState";
 import { ChatHistoryGridSkeleton } from "@/shared/components/feedback/Skeleton";
 
 // Hooks
-import { useCustomQuery } from "@/shared/hooks/useCustomQuery";
+import { useChatHistoryPage } from "@/apps/user/features/chat/hooks/useChatHistoryPage";
 
 export default function ChatHistoryPage() {
 	const { t } = useTranslation("common");
-	const { data, isPending } = useCustomQuery({
-		key: ["chatHistory"],
-		func: chatAPI.chatHistory,
-	});
-
-	const chats = data?.data?.chats ?? [];
-	const hasChats = chats.length > 0;
+	const { chats, hasChats, isPending } = useChatHistoryPage();
 
 	return (
 		<Section

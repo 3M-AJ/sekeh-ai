@@ -1,4 +1,9 @@
 export { useChatPage, type UseChatPageReturn } from "./useChatPage";
+export { useChatHistoryPage } from "./useChatHistoryPage";
+export {
+	useChatDraftControls,
+	type UseChatDraftControlsReturn,
+} from "./useChatDraftControls";
 export {
 	useChatStream,
 	type ChatStreamStatus,

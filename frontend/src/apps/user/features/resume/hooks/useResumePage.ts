@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
 
 // Services
 import {
@@ -6,6 +7,10 @@ import {
 	type ResumeFormObject,
 	type ResumeItem,
 } from "@/apps/user/features/resume/service/resumeService";
+import {
+	chatAPI,
+	createIdempotencyKey,
+} from "@/apps/user/features/chat/service/chatService";
 
 // Hooks
 import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
@@ -22,23 +27,26 @@ const emptyForm: ResumeFormObject = {
 };
 
 export function useResumePage() {
+	const navigate = useNavigate();
 	const [formData, setFormData] = useState<ResumeFormObject>(emptyForm);
 	const [editingId, setEditingId] = useState<number | string | null>(null);
 	const [errors, setErrors] = useState<{ title?: string; content?: string }>(
 		{},
 	);
 	const [isOpen, setIsOpen] = useState(false);
+	const searchKeyRef = useRef<Record<string, string>>({});
 
-	const { data, isLoading } = useCustomQuery({
-		key: ["resumes"],
-		func: resumeAPI.getResumes,
+	const { data, isLoading } = useCustomQuery(resumeAPI.getResumes, {
+		queryKey: ["resumes"],
 	});
 	const resumes = (data?.data ?? []) as ResumeItem[];
-	const { data: singleResume, isLoading: isSinglePending } = useCustomQuery({
-		key: ["single.resume", editingId],
-		func: () => resumeAPI.getResumeById(editingId ?? 0),
-		options: { enabled: !!editingId },
-	});
+	const { data: singleResume, isLoading: isSinglePending } = useCustomQuery(
+		() => resumeAPI.getResumeById(editingId ?? 0),
+		{
+			queryKey: ["single.resume", editingId],
+			enabled: !!editingId,
+		},
+	);
 
 	const openDialog = () => {
 		setErrors({});
@@ -61,26 +69,40 @@ export function useResumePage() {
 		setIsOpen(true);
 	}, [singleResume, editingId]);
 
-	const createMutation = useCustomMutation(
-		resumeAPI.createResume,
-		{
-			onSuccess: () => {
-				toast.success(i18n.t("toasts:resume.success.created"));
-				closeDialog();
-			},
+	const createMutation = useCustomMutation(resumeAPI.createResume, {
+		invalidateKeys: ["resumes"],
+		onSuccess: () => {
+			toast.success(i18n.t("toasts:resume.success.created"));
+			closeDialog();
 		},
-		["resumes"],
-	);
+	});
 	const updateMutation = useCustomMutation(
 		(vars: { id: number | string; form: ResumeFormObject }) =>
 			resumeAPI.updateResume(vars.id, vars.form),
 		{
+			invalidateKeys: ["resumes"],
 			onSuccess: () => {
 				toast.success(i18n.t("toasts:resume.success.updated"));
 				closeDialog();
 			},
 		},
-		["resumes"],
+	);
+
+	const downloadMutation = useCustomMutation(
+		(vars: { id: number | string; title: string }) =>
+			resumeAPI.downloadResumePdf(vars.id, vars.title),
+	);
+
+	const searchWithResumeMutation = useCustomMutation(
+		(vars: { id: number; idemKey: string }) =>
+			chatAPI.newChat({ mode: "job_search", resume_id: vars.id }, vars.idemKey),
+		{
+			invalidateKeys: ["chatHistory"],
+			onSuccess: (res, variables) => {
+				delete searchKeyRef.current[String(variables.id)];
+				navigate(`/chats/${res.data.chat.chat_id}`);
+			},
+		},
 	);
 
 	const validate = !!(
@@ -125,6 +147,27 @@ export function useResumePage() {
 		createMutation.mutate(payload);
 	};
 
+	const handleDownload = (id: number | string, title: string) => {
+		if (downloadMutation.isPending) return;
+		downloadMutation.mutate({ id, title });
+	};
+
+	const handleSearchWithResume = (id: number) => {
+		if (searchWithResumeMutation.isPending) return;
+		const mapKey = String(id);
+		const idemKey =
+			searchKeyRef.current[mapKey] ?? createIdempotencyKey(`js-res-${id}`);
+		searchKeyRef.current[mapKey] = idemKey;
+		searchWithResumeMutation.mutate({ id, idemKey });
+	};
+
+	const downloadingId = downloadMutation.isPending
+		? downloadMutation.variables?.id ?? null
+		: null;
+	const searchingId = searchWithResumeMutation.isPending
+		? searchWithResumeMutation.variables?.id ?? null
+		: null;
+
 	return {
 		formData,
 		editingId,
@@ -139,6 +182,10 @@ export function useResumePage() {
 		validate,
 		handleChange,
 		handleSubmit,
+		handleDownload,
+		handleSearchWithResume,
+		downloadingId,
+		searchingId,
 		isPending: createMutation.isPending || updateMutation.isPending,
 	};
 }

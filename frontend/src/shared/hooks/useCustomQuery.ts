@@ -8,29 +8,28 @@ import type { ApiResponse } from "@/shared/api/client";
 import type { AxiosError } from "axios";
 import { useRef } from "react";
 
-interface CustomQueryProps<TData = unknown, TError = AxiosError> {
-	key: QueryKey;
-	func: () => Promise<ApiResponse<TData>>;
-	options?: Omit<
-		UseQueryOptions<ApiResponse<TData>, TError>,
-		"queryKey" | "queryFn"
-	>;
+export type CustomQueryConfig<TData = unknown, TError = AxiosError> = Omit<
+	UseQueryOptions<ApiResponse<TData>, TError>,
+	"queryKey" | "queryFn"
+> & {
+	queryKey: QueryKey;
 	deduplicate?: boolean;
 	debounceTime?: number;
-}
+};
 
-export function useCustomQuery<TData = unknown, TError = AxiosError>({
-	key,
-	func,
-	options,
-	deduplicate = true,
-	debounceTime = 300,
-}: CustomQueryProps<TData, TError>): UseQueryResult<
-	ApiResponse<TData>,
-	TError
-> {
+export function useCustomQuery<TData = unknown, TError = AxiosError>(
+	func: () => Promise<ApiResponse<TData>>,
+	config: CustomQueryConfig<TData, TError>,
+): UseQueryResult<ApiResponse<TData>, TError> {
+	const {
+		queryKey,
+		deduplicate = true,
+		debounceTime = 300,
+		...options
+	} = config;
+
 	const requestCountRef = useRef(0);
-	const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+	const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const deduplicatedQueryFn = async () => {
 		if (!deduplicate) {
@@ -56,12 +55,12 @@ export function useCustomQuery<TData = unknown, TError = AxiosError>({
 	};
 
 	return useQuery<ApiResponse<TData>, TError>({
-		queryKey: key,
+		queryKey,
 		queryFn: deduplicatedQueryFn,
 		...options,
-		retry: 1,
-		refetchOnWindowFocus: false,
-		staleTime: 1000 * 10,
-		refetchOnMount: true,
+		retry: options.retry ?? 1,
+		refetchOnWindowFocus: options.refetchOnWindowFocus ?? false,
+		staleTime: options.staleTime ?? 1000 * 10,
+		refetchOnMount: options.refetchOnMount ?? true,
 	});
 }

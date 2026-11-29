@@ -26,9 +26,8 @@ export default function ResumePickerDialog({
 }: ResumeModalProps) {
 	const { t } = useTranslation("common");
 	const dialog = useDialogContext();
-	const { data, isLoading } = useCustomQuery({
-		key: ["resumes"],
-		func: resumeAPI.getResumes,
+	const { data, isLoading } = useCustomQuery(resumeAPI.getResumes, {
+		queryKey: ["resumes"],
 	});
 
 	const resumes = (data?.data ?? []) as ResumeItem[];
