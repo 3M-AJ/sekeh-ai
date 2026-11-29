@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 
 from chat_api.extensions import db
 from chat_api.models.user import User
-from chat_api.utils.response_utils import api_ok, api_error
+from chat_api.utils.response_utils import api_ok, api_error_from_key
 from chat_api.service.auth_validators import (
     validate_username,
     validate_email,
@@ -48,7 +48,7 @@ def get_me():
     user = db.session.get(User, user_id)
 
     if not user:
-        return api_error("User not found", 404)
+        return api_error_from_key("users.notFound")
 
     return api_ok(
         data={"user": user.to_dict()},
@@ -72,7 +72,7 @@ def update_me():
     user = db.session.get(User, user_id)
 
     if not user:
-        return api_error("User not found", 404)
+        return api_error_from_key("users.notFound")
 
     data = request.get_json(silent=True) or {}
 
@@ -86,11 +86,11 @@ def update_me():
     if new_username:
         err = validate_username(new_username)
         if err:
-            return api_error(err, 400)
+            return api_error_from_key(err)
 
         existing_user = User.query.filter_by(username=new_username).first()
         if existing_user and existing_user.user_id != user.user_id:
-            return api_error("Username already taken", 409)
+            return api_error_from_key("users.usernameTaken")
 
         user.username = new_username
 
@@ -100,11 +100,11 @@ def update_me():
     if new_email:
         err = validate_email(new_email)
         if err:
-            return api_error(err, 400)
+            return api_error_from_key(err)
 
         existing_email = User.query.filter_by(email=new_email).first()
         if existing_email and existing_email.user_id != user.user_id:
-            return api_error("Email already exists", 409)
+            return api_error_from_key("users.emailExists")
 
         user.email = new_email
 
@@ -114,11 +114,11 @@ def update_me():
     if new_phone:
         err = validate_phone_number(new_phone)
         if err:
-            return api_error(err, 400)
+            return api_error_from_key(err)
 
         existing_phone = User.query.filter_by(phone_number=new_phone).first()
         if existing_phone and existing_phone.user_id != user.user_id:
-            return api_error("Phone number already exists", 409)
+            return api_error_from_key("users.phoneExists")
 
         user.phone_number = new_phone
 
@@ -130,10 +130,10 @@ def update_me():
         )
     except IntegrityError:
         db.session.rollback()
-        return api_error("Duplicate data detected", 409)
+        return api_error_from_key("users.duplicateData")
     except Exception:
         db.session.rollback()
-        return api_error("Update failed", 500)
+        return api_error_from_key("users.updateFailed")
 
 
 # ============================================================
@@ -152,22 +152,22 @@ def change_password():
     user = db.session.get(User, user_id)
 
     if not user:
-        return api_error("User not found", 404)
+        return api_error_from_key("users.notFound")
 
     data = request.get_json(silent=True) or {}
     current_password = data.get("current_password")
     new_password = data.get("new_password")
 
     if not current_password or not new_password:
-        return api_error("Current and new password are required", 400)
+        return api_error_from_key("validation.passwordsRequired")
 
     if not user.check_password(current_password):
-        return api_error("Current password is incorrect", 401)
+        return api_error_from_key("auth.wrongCurrentPassword")
 
     # Validate new password
     err = validate_password(new_password)
     if err:
-        return api_error(err, 400)
+        return api_error_from_key(err)
 
     user.set_password(new_password)
 
@@ -176,7 +176,7 @@ def change_password():
         return api_ok(message="Password changed successfully")
     except Exception:
         db.session.rollback()
-        return api_error("Failed to update password", 500)
+        return api_error_from_key("users.passwordUpdateFailed")
 
 
 # ============================================================
@@ -195,7 +195,7 @@ def delete_account():
     user = db.session.get(User, user_id)
 
     if not user:
-        return api_error("User not found", 404)
+        return api_error_from_key("users.notFound")
 
     try:
         db.session.delete(user)
@@ -205,4 +205,4 @@ def delete_account():
         )
     except Exception as e:
         db.session.rollback()
-        return api_error(f"Error deleting account: {str(e)}", 500)
+        return api_error_from_key("users.deleteFailed", error=f"Error deleting account: {str(e)}")

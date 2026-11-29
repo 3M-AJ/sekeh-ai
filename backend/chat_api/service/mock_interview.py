@@ -14,7 +14,8 @@ from .qom_llm import qom_chat
 
 
 class InterviewModelError(RuntimeError):
-    code = "INTERVIEW_MODEL_ERROR"
+    code = "INTERVIEW_MODEL_ERROR"  # legacy; prefer error_key
+    error_key = "interview.modelError"
 
 
 INTERVIEWER_SYSTEM_PROMPT = """

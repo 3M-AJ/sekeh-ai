@@ -19,7 +19,8 @@ from .qom_llm import qom_chat
 
 
 class SearchInfrastructureError(RuntimeError):
-    code = "SEARCH_INFRASTRUCTURE_ERROR"
+    code = "SEARCH_INFRASTRUCTURE_ERROR"  # legacy; prefer error_key
+    error_key = "jobsearch.infrastructureError"
 
 
 SEARCH_SUMMARY_SYSTEM = """

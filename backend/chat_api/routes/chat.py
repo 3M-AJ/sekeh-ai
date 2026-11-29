@@ -17,7 +17,7 @@ from ..service.draft_service import (
 from ..service.idempotency import begin_idempotency, complete_idempotency, fail_idempotency
 from ..service.pii_sanitizer import is_usable_resume_text
 from ..utils.chat_utils import chat_brief, current_user_id, get_chat_if_owner
-from ..utils.response_utils import api_ok, api_error
+from ..utils.response_utils import api_ok, api_error_from_key
 
 chat_bp = Blueprint("chat", __name__)
 
@@ -44,6 +44,15 @@ def _parse_json_object_optional():
     if not isinstance(parsed, dict):
         return None, "request body must be a JSON object"
     return parsed, None
+
+
+def _source_chat_error_key(message, status):
+    """Map validate_source_search_chat() failures to catalog error keys."""
+    if status == 404:
+        return "validation.sourceChatNotFound"
+    if message and "job_search chat" in message:
+        return "validation.sourceChatWrongMode"
+    return "validation.jobNotInSourceChat"
 
 
 def _parse_positive_int(val, field_name: str):
@@ -77,14 +86,13 @@ def create_chat():
 
     body, json_err = _parse_json_object_optional()
     if json_err:
-        return api_error(json_err, 400, code="INVALID_JSON")
+        return api_error_from_key("validation.invalidJson", error=json_err)
 
     raw_mode = body.get("mode", "general")
     if not isinstance(raw_mode, str) or raw_mode not in CHAT_MODES:
-        return api_error(
-            f"invalid mode; allowed values: {', '.join(CHAT_MODES)}",
-            400,
-            code="INVALID_MODE",
+        return api_error_from_key(
+            "validation.invalidMode",
+            error=f"invalid mode; allowed values: {', '.join(CHAT_MODES)}",
         )
     mode = raw_mode
 
@@ -92,20 +100,15 @@ def create_chat():
     allowed_fields = ALLOWED_CREATE_FIELDS[mode]
     extra_fields = [k for k in body.keys() if k not in allowed_fields]
     if extra_fields:
-        return api_error(
-            f"fields not allowed for mode '{mode}': {', '.join(sorted(extra_fields))}",
-            400,
-            code="INCOMPATIBLE_FIELDS",
+        return api_error_from_key(
+            "validation.incompatibleFields",
+            error=f"fields not allowed for mode '{mode}': {', '.join(sorted(extra_fields))}",
         )
 
     # Validate source_search_chat_id requires job_id
     if mode == "interview" and "source_search_chat_id" in body and body.get("source_search_chat_id") is not None:
         if body.get("job_id") is None:
-            return api_error(
-                "source_search_chat_id requires job_id",
-                400,
-                code="INVALID_PROVENANCE",
-            )
+            return api_error_from_key("validation.provenanceRequiresJob")
 
     # Legacy general chat does not require Idempotency-Key
     if mode == "general":
@@ -125,13 +128,9 @@ def create_chat():
     # Specialized modes require Idempotency-Key
     idem_key = (request.headers.get("Idempotency-Key") or "").strip()
     if not idem_key:
-        return api_error(
-            "Idempotency-Key header is required for specialized chat modes",
-            400,
-            code="IDEMPOTENCY_KEY_REQUIRED",
-        )
+        return api_error_from_key("validation.idempotencyKeyRequired")
     if len(idem_key) > 128:
-        return api_error("Idempotency-Key is too long", 400, code="INVALID_IDEMPOTENCY_KEY")
+        return api_error_from_key("validation.idempotencyKeyTooLong")
 
     idem_state, idem_rec = begin_idempotency(
         user_id=user_id,
@@ -141,17 +140,9 @@ def create_chat():
         payload=body,
     )
     if idem_state == "conflict":
-        return api_error(
-            "Idempotency-Key was already used with a different request payload",
-            409,
-            code="IDEMPOTENCY_CONFLICT",
-        )
+        return api_error_from_key("chat.idempotencyConflict")
     if idem_state == "in_progress":
-        return api_error(
-            "Chat creation with this Idempotency-Key is already in progress",
-            409,
-            code="IN_PROGRESS",
-        )
+        return api_error_from_key("chat.createInProgress")
     if idem_state == "replay" and idem_rec.response_json:
         return api_ok(
             data=idem_rec.response_json,
@@ -169,36 +160,39 @@ def create_chat():
             rid, err = _parse_positive_int(body["resume_id"], "resume_id")
             if err:
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error(err, 400, code="INVALID_RESUME_ID")
+                return api_error_from_key("validation.invalidResumeId", error=err)
             selected_resume = get_owned_resume(rid, user_id)
             if not selected_resume:
                 fail_idempotency(idem_rec, http_status=404)
-                return api_error("resume not found", 404, code="RESUME_NOT_FOUND")
+                return api_error_from_key("chat.resumeNotFound")
             if not is_usable_resume_text(selected_resume.content):
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error("selected resume content is empty or unusable", 400, code="UNUSABLE_RESUME")
+                return api_error_from_key("chat.unusableResume")
 
         if "job_id" in body and body["job_id"] is not None:
             jid, err = _parse_positive_int(body["job_id"], "job_id")
             if err:
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error(err, 400, code="INVALID_JOB_ID")
+                return api_error_from_key("validation.invalidJobId", error=err)
             selected_job = get_accessible_job(jid)
             if not selected_job:
                 fail_idempotency(idem_rec, http_status=404)
-                return api_error("job not found", 404, code="JOB_NOT_FOUND")
+                return api_error_from_key("chat.jobNotFound")
 
         if "source_search_chat_id" in body and body["source_search_chat_id"] is not None:
             src_id, err = _parse_positive_int(body["source_search_chat_id"], "source_search_chat_id")
             if err:
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error(err, 400, code="INVALID_PROVENANCE")
+                return api_error_from_key("validation.invalidProvenanceId", error=err)
             ok, prov_err, prov_status = validate_source_search_chat(
                 src_id, selected_job.job_id, user_id
             )
             if not ok:
                 fail_idempotency(idem_rec, http_status=prov_status)
-                return api_error(prov_err, prov_status, code="INVALID_PROVENANCE")
+                return api_error_from_key(
+                    _source_chat_error_key(prov_err, prov_status),
+                    error=prov_err,
+                )
             source_search_chat_id = src_id
 
         # Derive safe non-PII default title
@@ -263,7 +257,7 @@ def create_chat():
             fail_idempotency(idem_rec, http_status=500)
         except Exception:
             pass
-        return api_error("failed to create chat", 500, code="CHAT_CREATE_FAILED")
+        return api_error_from_key("chat.createFailed")
 
 
 @chat_bp.route("/chats/<int:chat_id>/draft", methods=["PATCH"])
@@ -273,56 +267,44 @@ def update_chat_draft(chat_id):
     user_id = current_user_id()
     chat = get_chat_if_owner(chat_id, user_id)
     if not chat:
-        return api_error("chat not found", 404, code="CHAT_NOT_FOUND")
+        return api_error_from_key("chat.notFound")
 
     mode = chat.mode or "general"
     if mode not in ("job_search", "interview"):
-        return api_error(
-            "draft updates are only supported in job_search and interview modes",
-            400,
-            code="MODE_NOT_DRAFTABLE",
-        )
+        return api_error_from_key("chat.modeNotDraftable")
 
     if chat.workflow_status != "draft":
-        return api_error(
-            "cannot modify draft after the chat has started",
-            409,
-            code="CHAT_ALREADY_STARTED",
-        )
+        return api_error_from_key("chat.alreadyStarted")
 
     active_op = WorkflowOperation.query.filter_by(
         chat_id=chat.chat_id, status="processing"
     ).first()
     if active_op:
-        return api_error(
-            "cannot modify draft while an operation is in progress",
-            409,
-            code="OPERATION_IN_PROGRESS",
-        )
+        return api_error_from_key("chat.operationInProgress")
 
     body, json_err = _parse_json_object_optional()
     if json_err or not body:
-        return api_error(json_err or "request body is required", 400, code="INVALID_JSON")
+        return api_error_from_key(
+            "validation.invalidJson",
+            error=json_err or "request body is required",
+        )
 
     allowed = {"draft_version", "resume_id"} if mode == "job_search" else {"draft_version", "resume_id", "job_id"}
     extra = [k for k in body.keys() if k not in allowed]
     if extra:
-        return api_error(
-            f"fields not allowed in {mode} draft: {', '.join(sorted(extra))}",
-            400,
-            code="INCOMPATIBLE_FIELDS",
+        return api_error_from_key(
+            "validation.incompatibleFields",
+            error=f"fields not allowed in {mode} draft: {', '.join(sorted(extra))}",
         )
 
     client_version = body.get("draft_version")
     if isinstance(client_version, bool) or not isinstance(client_version, int):
-        return api_error("draft_version integer is required", 400, code="DRAFT_VERSION_REQUIRED")
+        return api_error_from_key("validation.draftVersionRequired")
 
     if client_version != (chat.draft_version or 1):
-        return api_error(
-            "draft has changed in another tab; please reload the draft",
-            409,
+        return api_error_from_key(
+            "chat.draftVersionConflict",
             data={"chat": chat_brief(chat), "draft": build_draft_payload(chat, user_id)},
-            code="DRAFT_VERSION_CONFLICT",
         )
 
     ctx = get_or_create_context(chat)
@@ -333,12 +315,12 @@ def update_chat_draft(chat_id):
         else:
             rid, err = _parse_positive_int(body["resume_id"], "resume_id")
             if err:
-                return api_error(err, 400, code="INVALID_RESUME_ID")
+                return api_error_from_key("validation.invalidResumeId", error=err)
             resume = get_owned_resume(rid, user_id)
             if not resume:
-                return api_error("resume not found", 404, code="RESUME_NOT_FOUND")
+                return api_error_from_key("chat.resumeNotFound")
             if not is_usable_resume_text(resume.content):
-                return api_error("selected resume content is empty or unusable", 400, code="UNUSABLE_RESUME")
+                return api_error_from_key("chat.unusableResume")
             ctx.selected_resume_id = resume.id
 
     if mode == "interview" and "job_id" in body:
@@ -349,10 +331,10 @@ def update_chat_draft(chat_id):
         else:
             jid, err = _parse_positive_int(body["job_id"], "job_id")
             if err:
-                return api_error(err, 400, code="INVALID_JOB_ID")
+                return api_error_from_key("validation.invalidJobId", error=err)
             job = get_accessible_job(jid)
             if not job:
-                return api_error("job not found", 404, code="JOB_NOT_FOUND")
+                return api_error_from_key("chat.jobNotFound")
             if ctx.selected_job_id != job.job_id:
                 # Changing the posting clears old card provenance
                 ctx.source_search_chat_id = None
@@ -382,7 +364,7 @@ def delete_chat(chat_id):
     chat = get_chat_if_owner(chat_id, user_id)
 
     if not chat:
-        return api_error("chat not found", 404)
+        return api_error_from_key("chat.notFound")
 
     db.session.delete(chat)
     db.session.commit()
@@ -399,15 +381,15 @@ def update_chat_title(chat_id):
     chat = get_chat_if_owner(chat_id, user_id)
 
     if not chat:
-        return api_error("chat not found", 404)
+        return api_error_from_key("chat.notFound")
 
     data = request.get_json(silent=True) or {}
     new_title = (data.get("title") or "").strip()
 
     if not new_title:
-        return api_error("title is required", 400)
+        return api_error_from_key("validation.titleRequired")
     if len(new_title) > 60:
-        return api_error("title is too long (max 60 chars)", 400)
+        return api_error_from_key("validation.titleTooLong")
 
     chat.title = new_title
     db.session.commit()

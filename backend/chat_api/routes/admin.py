@@ -5,7 +5,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from ..extensions import db
 from chat_api.models import User, Job, Chat, Message
-from ..utils.response_utils import api_ok, api_error
+from ..utils.response_utils import api_ok, api_error_from_key
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
 from chat_api.service.role_validator import require_admin_role
@@ -51,7 +51,7 @@ def get_dashboard_stats():
         return api_ok(data=stats, message="admin stats retrieved", http_status=200)
     except Exception as e:
         current_app.logger.exception("Admin stats error: %s", e)
-        return api_error("failed to fetch stats", http_status=500)
+        return api_error_from_key("admin.statsFailed")
 
 
 # -------------------------
@@ -108,7 +108,7 @@ def get_users():
         )
     except Exception as e:
         current_app.logger.exception("Admin get_users error: %s", e)
-        return api_error("failed to fetch users", http_status=500)
+        return api_error_from_key("admin.usersFetchFailed")
 
 
 # -------------------------
@@ -128,11 +128,11 @@ def delete_user(target_user_id):
         return error_response
 
     if admin.user_id == target_user_id:
-        return api_error("cannot delete your own account", http_status=400)
+        return api_error_from_key("admin.cannotDeleteSelf")
 
     target = db.session.get(User, target_user_id)
     if not target:
-        return api_error("user not found", http_status=404)
+        return api_error_from_key("admin.userNotFound")
 
     try:
         db.session.delete(target)
@@ -141,7 +141,7 @@ def delete_user(target_user_id):
     except Exception as e:
         db.session.rollback()
         current_app.logger.exception("Admin delete_user error: %s", e)
-        return api_error("failed to delete user", http_status=500)
+        return api_error_from_key("admin.userDeleteFailed")
 
 
 # -------------------------
@@ -220,7 +220,7 @@ def get_jobs():
         )
     except Exception as e:
         current_app.logger.exception("Admin get_jobs error: %s", e)
-        return api_error("failed to fetch jobs", http_status=500)
+        return api_error_from_key("admin.jobsFetchFailed")
 
 
 # -------------------------
@@ -241,7 +241,7 @@ def get_job(job_id):
 
     job = db.session.get(Job, job_id)
     if not job:
-        return api_error("job not found", http_status=404)
+        return api_error_from_key("admin.jobNotFound")
 
     return api_ok(
         data={
@@ -279,7 +279,7 @@ def update_job(job_id):
 
     job = db.session.get(Job, job_id)
     if not job:
-        return api_error("job not found", http_status=404)
+        return api_error_from_key("admin.jobNotFound")
 
     data = request.get_json(silent=True) or {}
 
@@ -292,16 +292,16 @@ def update_job(job_id):
             # اعتبارسنجی ساده
             if field == "requirements":
                 if not isinstance(value, (list, dict, type(None))):
-                    return api_error(f"requirements must be list or object", http_status=400)
+                    return api_error_from_key("validation.requirementsType")
             elif field != "requirements" and value is not None:
                 value = str(value).strip()
                 if field in ("job_title", "company_name") and not value:
-                    return api_error(f"{field} cannot be empty", http_status=400)
+                    return api_error_from_key("validation.fieldEmpty")
             setattr(job, field, value)
             updated = True
 
     if not updated:
-        return api_error("no valid fields provided", http_status=400)
+        return api_error_from_key("validation.noValidFields")
 
     try:
         db.session.commit()
@@ -321,7 +321,7 @@ def update_job(job_id):
     except Exception as e:
         db.session.rollback()
         current_app.logger.exception("Admin update_job error: %s", e)
-        return api_error("failed to update job", http_status=500)
+        return api_error_from_key("admin.jobUpdateFailed")
 
 
 # -------------------------
@@ -342,7 +342,7 @@ def delete_job(job_id):
 
     job = db.session.get(Job, job_id)
     if not job:
-        return api_error("job not found", http_status=404)
+        return api_error_from_key("admin.jobNotFound")
 
     try:
         db.session.delete(job)
@@ -351,4 +351,4 @@ def delete_job(job_id):
     except Exception as e:
         db.session.rollback()
         current_app.logger.exception("Admin delete_job error: %s", e)
-        return api_error("failed to delete job", http_status=500)
+        return api_error_from_key("admin.jobDeleteFailed")

@@ -17,31 +17,31 @@ _phone_re = re.compile(r"^(\+98|98|0)?9\d{9}$")
 
 def validate_username(username: str):
     if not username:
-        return "username is required"
+        return "validation.usernameRequired"
 
     username = username.strip().lower()
 
     if not (USERNAME_MIN <= len(username) <= USERNAME_MAX):
-        return f"username length must be {USERNAME_MIN}-{USERNAME_MAX}"
+        return "validation.usernameLength"
 
     if not _username_re.match(username):
-        return "username contains invalid characters"
+        return "validation.usernameChars"
 
     return None
 
 
 def validate_password(password: str):
     if not password:
-        return "password is required"
+        return "validation.passwordRequired"
 
     if not (PASSWORD_MIN <= len(password) <= PASSWORD_MAX):
-        return f"password length must be {PASSWORD_MIN}-{PASSWORD_MAX}"
+        return "validation.passwordLength"
 
     if not any(c.isalpha() for c in password):
-        return "password must contain at least one letter"
+        return "validation.passwordNeedsLetter"
 
     if not any(c.isdigit() for c in password):
-        return "password must contain at least one digit"
+        return "validation.passwordNeedsDigit"
 
     return None
 
@@ -57,10 +57,10 @@ def validate_email(email: str):
     email = email.strip().lower()
 
     if len(email) > 255:
-        return "email is too long"
+        return "validation.emailTooLong"
 
     if not _email_re.match(email):
-        return "invalid email format"
+        return "validation.emailFormat"
 
     return None
 
@@ -80,9 +80,9 @@ def validate_phone_number(phone: str):
     phone = phone.strip()
 
     if len(phone) > 20:
-        return "phone number is too long"
+        return "validation.phoneTooLong"
 
     if not _phone_re.match(phone):
-        return "invalid phone number format"
+        return "validation.phoneFormat"
 
     return None

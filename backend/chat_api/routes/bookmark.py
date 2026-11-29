@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from chat_api.extensions import db
 from chat_api.models.bookmark import Bookmark
-from chat_api.utils.response_utils import api_ok, api_error
+from chat_api.utils.response_utils import api_ok, api_error_from_key
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
 
@@ -26,7 +26,7 @@ def toggle_bookmark():
 
     job_url = (data.get("job_url") or "").strip()
     if not job_url:
-        return api_error("job_url is required", 400)
+        return api_error_from_key("validation.jobUrlRequired")
 
     existing = Bookmark.query.filter_by(user_id=user_id, job_url=job_url).first()
 
@@ -57,7 +57,7 @@ def toggle_bookmark():
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        return api_error("already bookmarked", 409)
+        return api_error_from_key("bookmarks.alreadyExists")
 
     return api_ok(
         data={"bookmarked": True, "id": bookmark.id, "job_url": job_url},
@@ -106,7 +106,7 @@ def delete_bookmark(bookmark_id):
 
     bookmark = Bookmark.query.filter_by(id=bookmark_id, user_id=user_id).first()
     if not bookmark:
-        return api_error("bookmark not found", 404)
+        return api_error_from_key("bookmarks.notFound")
 
     db.session.delete(bookmark)
     db.session.commit()
@@ -128,7 +128,7 @@ def check_bookmark():
     job_url = (request.args.get("job_url") or "").strip()
 
     if not job_url:
-        return api_error("job_url query param is required", 400)
+        return api_error_from_key("validation.jobUrlQueryRequired")
 
     bookmark = Bookmark.query.filter_by(user_id=user_id, job_url=job_url).first()
 
