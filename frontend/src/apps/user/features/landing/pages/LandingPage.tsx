@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router";
 import {
 	Sparkles,
 	Rocket,
@@ -14,33 +13,18 @@ import {
 	AlertTriangle,
 } from "lucide-react";
 
-// Services
-import { landingAPI } from "@/apps/user/features/landing/service/landingService";
-
 // Components
 import Title from "@/shared/components/ui/MainTitle";
 import { ThemeToggle } from "@/shared/theme";
 import LanguageSwitcher from "@/shared/i18n/LanguageSwitcher";
 
 // Hooks
-import { useCustomQuery } from "@/shared/hooks/useCustomQuery";
+import { useLandingPage } from "@/apps/user/features/landing/hooks/useLandingPage";
 import { useTranslation } from "react-i18next";
-
-// Utils
-import { checkTokens } from "@/shared/lib/authTokens";
 
 export default function LandingPage() {
 	const { t } = useTranslation("common");
-	const { getLanding } = landingAPI;
-	const { data } = useCustomQuery({ func: getLanding, key: ["landing-data"] });
-	const navigate = useNavigate();
-
-	const handleDirectPage = () => {
-		if (checkTokens()) navigate("/chats");
-		else navigate("/auth/login");
-	};
-
-	const landingContent = data?.data; // adjust based on your API response structure
+	const { landingContent, handleDirectPage } = useLandingPage();
 
 	if (!landingContent) {
 		return (

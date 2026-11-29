@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import {
 	BriefcaseBusiness,
@@ -26,29 +26,15 @@ import {
 	isChatModeDisabled,
 	modeBadgeVariant,
 } from "@/apps/user/features/chat/utils/modeBadge";
-import type { ChatMode } from "@/apps/user/features/chat/types";
 
-// Hooks & Services
+// Hooks
 import { useChatPage } from "@/apps/user/features/chat/hooks";
-import {
-	chatAPI,
-	createIdempotencyKey,
-} from "@/apps/user/features/chat/service/chatService";
-import { resumeAPI } from "@/apps/user/features/resume/service/resumeService";
-import type {
-	DraftBilling,
-	SendMessagePayload,
-} from "@/apps/user/features/chat/types";
-import type { CatalogJobItem } from "@/shared/types";
-import { toast } from "@/shared/lib/toast";
 
 export default function ChatPage() {
 	const { t } = useTranslation("common");
 	const {
 		chat,
 		draft,
-		interviewState,
-		refetchMessages,
 		messagesContainerRef,
 		handleMessagesScroll,
 		showLoadingMessages,
@@ -57,233 +43,50 @@ export default function ChatPage() {
 		visibleMessages,
 		liveAssistantMessage,
 		bottomRef,
-		handleSubmit: legacySubmit,
-		sendMessage,
 		textareaRef,
-		inputData,
-		setInputData,
-		error,
-		setError,
 		isBusy,
 		handleResumeSelect: legacyResumeSelect,
 		abort,
+		mode,
+		workflowStatus,
+		isDraft,
+		isCompleted,
+		showResumeTextBox,
+		setShowResumeTextBox,
+		resumeText,
+		setResumeText,
+		manualJobMode,
+		setManualJobMode,
+		manualJobTitle,
+		setManualJobTitle,
+		manualJobDescription,
+		setManualJobDescription,
+		expandedPreview,
+		previewContent,
+		showJobPicker,
+		setShowJobPicker,
+		catalogQuery,
+		setCatalogQuery,
+		catalogJobs,
+		resumeAttachment,
+		jobAttachment,
+		activeBilling,
+		interviewState,
+		composerPlaceholder,
+		error,
+		setError,
+		inputData,
+		setInputData,
+		handleTogglePreview,
+		handleDraftAttachmentUpdate,
+		loadCatalogJobs,
+		sendSpecialized,
+		handleFormSubmit,
 	} = useChatPage();
-
-	const mode = (chat?.mode ?? "general") as ChatMode;
-	const workflowStatus = chat?.workflow_status ?? "active";
-	const isDraft = workflowStatus === "draft";
-	const isCompleted =
-		(mode === "job_search" || mode === "interview") &&
-		workflowStatus === "completed";
 
 	if (chat && isChatModeDisabled(mode)) {
 		return <Navigate to="/chats" replace />;
 	}
-
-	// Local unsent composer memory (not persisted in localStorage)
-	const [showResumeTextBox, setShowResumeTextBox] = useState(false);
-	const [resumeText, setResumeText] = useState("");
-	const [manualJobMode, setManualJobMode] = useState(false);
-	const [manualJobTitle, setManualJobTitle] = useState("");
-	const [manualJobDescription, setManualJobDescription] = useState("");
-	const [expandedPreview, setExpandedPreview] = useState<string | null>(null);
-	const [previewContent, setPreviewContent] = useState<Record<string, string>>({});
-	const [showJobPicker, setShowJobPicker] = useState(false);
-	const [catalogJobs, setCatalogJobs] = useState<CatalogJobItem[]>([]);
-	const [catalogQuery, setCatalogQuery] = useState("");
-	const [updatedBilling, setUpdatedBilling] = useState<DraftBilling | null>(null);
-
-	const resumeAttachment = draft?.attachments.find((a) => a.type === "resume") ?? null;
-	const jobAttachment = draft?.attachments.find((a) => a.type === "job") ?? null;
-	const activeBilling = updatedBilling ?? draft?.billing ?? null;
-
-	// Prefill editable suggested_content once when entering a draft with an attachment
-	useEffect(() => {
-		if (isDraft && draft?.suggested_content && !inputData) {
-			setInputData(draft.suggested_content);
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [chat?.chat_id, draft?.suggested_content]);
-
-	async function handleTogglePreview(type: "resume" | "job", id: number) {
-		const key = `${type}-${id}`;
-		if (expandedPreview === key) {
-			setExpandedPreview(null);
-			return;
-		}
-		setExpandedPreview(key);
-		if (previewContent[key]) return;
-		try {
-			if (type === "resume") {
-				const res = await resumeAPI.getResumeById(id);
-				setPreviewContent((prev) => ({ ...prev, [key]: res.data.content }));
-			} else {
-				const res = await chatAPI.getCatalogJobById(id);
-				setPreviewContent((prev) => ({
-					...prev,
-					[key]: res.data.job.description || res.data.job.title,
-				}));
-			}
-		} catch {
-			toast.error(t("chat.resumeUnavailable"));
-		}
-	}
-
-	async function handleDraftAttachmentUpdate(patch: {
-		resume_id?: number | null;
-		job_id?: number | null;
-	}) {
-		if (!chat || !draft) return;
-		try {
-			await chatAPI.updateDraft({
-				chatId: chat.chat_id,
-				payload: { draft_version: draft.version, ...patch },
-			});
-			if (patch.resume_id) {
-				setResumeText("");
-				setShowResumeTextBox(false);
-			}
-			if (patch.job_id) {
-				setManualJobMode(false);
-				setManualJobTitle("");
-				setManualJobDescription("");
-				setShowJobPicker(false);
-			}
-			setError("");
-			await refetchMessages();
-		} catch {
-			await refetchMessages();
-			toast.error(t("chat.draftUpdateFailed", { defaultValue: "به‌روزرسانی پیش‌نویس با خطا مواجه شد." }));
-		}
-	}
-
-	async function loadCatalogJobs(queryText = "") {
-		try {
-			const res = await chatAPI.listCatalogJobs({ q: queryText, page: 1, per_page: 12 });
-			setCatalogJobs(res.data.jobs);
-		} catch {
-			toast.error(t("chat.loadJobsFailed", { defaultValue: "دریافت لیست آگهی‌ها با خطا مواجه شد." }));
-		}
-	}
-
-	async function sendSpecialized(payload: SendMessagePayload) {
-		if (!chat || isBusy) return;
-		setError("");
-		const result = await sendMessage(payload, {
-			requireIdempotencyKey: true,
-			idempotencyKey: createIdempotencyKey(mode),
-		});
-
-		if (!result.success) {
-			if (result.errorKey === "billing.priceChanged" && result.errorData?.billing) {
-				setUpdatedBilling(result.errorData.billing as DraftBilling);
-			}
-			if (
-				result.errorKey === "jobsearch.draftVersionConflict" ||
-				result.errorKey === "interview.draftVersionConflict" ||
-				result.errorKey === "chat.draftVersionConflict" ||
-				result.errorKey === "interview.staleQuestion"
-			) {
-				await refetchMessages();
-			}
-			if (result.error) setError(result.error);
-			return;
-		}
-
-		setUpdatedBilling(null);
-		setInputData("");
-		setResumeText("");
-		setShowResumeTextBox(false);
-		setManualJobTitle("");
-		setManualJobDescription("");
-		setManualJobMode(false);
-	}
-
-	async function handleFormSubmit() {
-		if (isBusy || isCompleted) return;
-
-		if (mode === "general") {
-			await legacySubmit();
-			return;
-		}
-
-		if (mode === "resume_builder") {
-			const trimmed = inputData.trim();
-			if (!trimmed) {
-				setError(t("chat.emptyMessage"));
-				return;
-			}
-			await sendSpecialized({ action: "message", content: trimmed });
-			return;
-		}
-
-		if (mode === "job_search" && isDraft && draft) {
-			const payload: SendMessagePayload = {
-				action: "start",
-				draft_version: draft.version,
-				...(inputData.trim() ? { content: inputData.trim() } : {}),
-				...(resumeText.trim() ? { resume_text: resumeText.trim() } : {}),
-				...(activeBilling?.enabled && activeBilling.price_token
-					? { price_token: activeBilling.price_token }
-					: {}),
-			};
-			await sendSpecialized(payload);
-			return;
-		}
-
-		if (mode === "interview") {
-			if (isDraft && draft) {
-				const payload: SendMessagePayload = {
-					action: "start",
-					draft_version: draft.version,
-					...(inputData.trim() ? { content: inputData.trim() } : {}),
-					...(resumeText.trim() ? { resume_text: resumeText.trim() } : {}),
-					...(manualJobMode
-						? {
-								manual_job: {
-									title: manualJobTitle.trim(),
-									description: manualJobDescription.trim(),
-								},
-							}
-						: {}),
-				};
-				await sendSpecialized(payload);
-				return;
-			}
-
-			if (workflowStatus === "in_progress" && interviewState?.current_question_id) {
-				const trimmed = inputData.trim();
-				if (!trimmed) {
-					setError(t("chat.emptyMessage"));
-					return;
-				}
-				await sendSpecialized({
-					action: "answer",
-					question_id: interviewState.current_question_id,
-					content: trimmed,
-				});
-			}
-		}
-	}
-
-	const composerPlaceholder =
-		mode === "job_search"
-			? t("chat.jobSearchPlaceholder", {
-					defaultValue: "رزومه خود را جای‌گذاری کنید یا بگویید به دنبال چه شغلی هستید...",
-				})
-			: mode === "resume_builder"
-				? t("chat.resumeBuilderPlaceholder", {
-						defaultValue: "عنوان شغلی هدف، مهارت‌ها یا سوابق خود را بنویسید...",
-					})
-				: mode === "interview"
-					? isDraft
-						? t("chat.interviewDraftPlaceholder", {
-								defaultValue: "یادداشت اختیاری قبل از شروع مصاحبه...",
-							})
-						: t("chat.interviewAnswerPlaceholder", {
-								defaultValue: "پاسخ خود به سوال مصاحبه را بنویسید...",
-							})
-					: t("chat.composerPlaceholder");
 
 	return (
 		<div className="relative flex h-full flex-col">
@@ -328,7 +131,6 @@ export default function ChatPage() {
 					/>
 				) : null}
 
-				{/* Local non-persisted mode guidance before first Send */}
 				{!showLoadingMessages &&
 				visibleMessages.length === 0 &&
 				mode !== "general" &&
@@ -377,10 +179,12 @@ export default function ChatPage() {
 					<p className="text-sm text-primary-text">
 						{mode === "job_search"
 							? t("chat.searchCompletedNote", {
-									defaultValue: "این جستجوی شغل پایان یافته است. برای جستجوی جدید، یک چت جدید بسازید.",
+									defaultValue:
+										"این جستجوی شغل پایان یافته است. برای جستجوی جدید، یک چت جدید بسازید.",
 								})
 							: t("chat.interviewCompletedNote", {
-									defaultValue: "این مصاحبه آزمایشی به پایان رسیده است. برای تمرین دوباره، یک چت جدید بسازید.",
+									defaultValue:
+										"این مصاحبه آزمایشی به پایان رسیده است. برای تمرین دوباره، یک چت جدید بسازید.",
 								})}
 					</p>
 					<NewChatDialog />
@@ -396,18 +200,21 @@ export default function ChatPage() {
 					{/* Draft attachments & controls for job_search / interview */}
 					{isDraft && (mode === "job_search" || mode === "interview") ? (
 						<div dir="rtl" className="flex flex-col gap-2 border-b border-border/70 pb-3">
-							{/* Active saved attachments with expandable previews */}
 							{jobAttachment ? (
 								<div className="rounded-lg border border-border bg-surface p-2.5 text-xs">
 									<div className="flex items-center justify-between gap-2">
 										<span className="font-semibold text-primary-text">
 											آگهی انتخاب‌شده: {jobAttachment.title}
-											{jobAttachment.company_name ? ` — ${jobAttachment.company_name}` : ""}
+											{jobAttachment.company_name
+												? ` — ${jobAttachment.company_name}`
+												: ""}
 										</span>
 										<div className="flex items-center gap-1">
 											<button
 												type="button"
-												onClick={() => void handleTogglePreview("job", jobAttachment.id)}
+												onClick={() =>
+													void handleTogglePreview("job", jobAttachment.id)
+												}
 												className="cursor-pointer rounded p-1 text-accent hover:bg-background">
 												{expandedPreview === `job-${jobAttachment.id}` ? (
 													<ChevronUp className="size-4" />
@@ -417,7 +224,9 @@ export default function ChatPage() {
 											</button>
 											<button
 												type="button"
-												onClick={() => void handleDraftAttachmentUpdate({ job_id: null })}
+												onClick={() =>
+													void handleDraftAttachmentUpdate({ job_id: null })
+												}
 												aria-label="حذف آگهی"
 												className="cursor-pointer rounded p-1 text-primary-red hover:bg-background">
 												<Trash2 className="size-4" />
@@ -441,9 +250,15 @@ export default function ChatPage() {
 										<div className="flex items-center gap-1">
 											<button
 												type="button"
-												onClick={() => void handleTogglePreview("resume", resumeAttachment.id)}
+												onClick={() =>
+													void handleTogglePreview(
+														"resume",
+														resumeAttachment.id,
+													)
+												}
 												className="cursor-pointer rounded p-1 text-accent hover:bg-background">
-												{expandedPreview === `resume-${resumeAttachment.id}` ? (
+												{expandedPreview ===
+												`resume-${resumeAttachment.id}` ? (
 													<ChevronUp className="size-4" />
 												) : (
 													<ChevronDown className="size-4" />
@@ -451,7 +266,11 @@ export default function ChatPage() {
 											</button>
 											<button
 												type="button"
-												onClick={() => void handleDraftAttachmentUpdate({ resume_id: null })}
+												onClick={() =>
+													void handleDraftAttachmentUpdate({
+														resume_id: null,
+													})
+												}
 												aria-label="حذف رزومه"
 												className="cursor-pointer rounded p-1 text-primary-red hover:bg-background">
 												<Trash2 className="size-4" />
@@ -460,13 +279,13 @@ export default function ChatPage() {
 									</div>
 									{expandedPreview === `resume-${resumeAttachment.id}` ? (
 										<pre className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-xs text-text-muted">
-											{previewContent[`resume-${resumeAttachment.id}`] || "..."}
+											{previewContent[`resume-${resumeAttachment.id}`] ||
+												"..."}
 										</pre>
 									) : null}
 								</div>
 							) : null}
 
-							{/* Draft action toolbar */}
 							<div className="flex flex-wrap items-center gap-2">
 								{mode === "interview" && !jobAttachment ? (
 									<>
@@ -521,7 +340,6 @@ export default function ChatPage() {
 								) : null}
 							</div>
 
-							{/* Catalog Job Picker */}
 							{mode === "interview" && showJobPicker && !jobAttachment ? (
 								<div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-2.5">
 									<div className="flex gap-2">
@@ -542,19 +360,26 @@ export default function ChatPage() {
 									</div>
 									<div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto">
 										{catalogJobs.length === 0 ? (
-											<p className="text-xs text-text-muted">آگهی یافت نشد؛ می‌توانید آگهی را به‌صورت دستی وارد کنید.</p>
+											<p className="text-xs text-text-muted">
+												آگهی یافت نشد؛ می‌توانید آگهی را به‌صورت دستی وارد کنید.
+											</p>
 										) : (
 											catalogJobs.map((j) => (
 												<button
 													key={j.job_id}
 													type="button"
 													onClick={() =>
-														void handleDraftAttachmentUpdate({ job_id: j.job_id })
+														void handleDraftAttachmentUpdate({
+															job_id: j.job_id,
+														})
 													}
 													className="cursor-pointer rounded-lg border border-border bg-background p-2 text-right text-xs hover:border-accent">
-													<p className="font-semibold text-primary-text">{j.title}</p>
+													<p className="font-semibold text-primary-text">
+														{j.title}
+													</p>
 													<p className="text-text-muted">
-														{j.company_name || "—"} {j.location ? `· ${j.location}` : ""}
+														{j.company_name || "—"}{" "}
+														{j.location ? `· ${j.location}` : ""}
 													</p>
 												</button>
 											))
@@ -563,7 +388,6 @@ export default function ChatPage() {
 								</div>
 							) : null}
 
-							{/* Manual Job Entry */}
 							{mode === "interview" && manualJobMode && !jobAttachment ? (
 								<div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-2.5">
 									<input
@@ -581,12 +405,12 @@ export default function ChatPage() {
 										className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-primary-text"
 									/>
 									<p className="text-[11px] text-text-muted">
-										متن دستی فقط در حافظه موقت صفحه نگهداری می‌شود و با تازه‌سازی صفحه پاک می‌شود.
+										متن دستی فقط در حافظه موقت صفحه نگهداری می‌شود و با تازه‌سازی
+										صفحه پاک می‌شود.
 									</p>
 								</div>
 							) : null}
 
-							{/* Manual Resume Text Attachment */}
 							{showResumeTextBox && !resumeAttachment ? (
 								<div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-2.5">
 									<textarea
@@ -604,7 +428,6 @@ export default function ChatPage() {
 						</div>
 					) : null}
 
-					{/* In-progress Mock Interview controls */}
 					{mode === "interview" &&
 					workflowStatus === "in_progress" &&
 					interviewState?.current_question_id ? (
@@ -625,7 +448,8 @@ export default function ChatPage() {
 									onClick={() =>
 										void sendSpecialized({
 											action: "clarify",
-											question_id: interviewState.current_question_id ?? undefined,
+											question_id:
+												interviewState.current_question_id ?? undefined,
 											content: "لطفاً این سوال را شفاف‌تر توضیح دهید.",
 										})
 									}>
@@ -640,7 +464,8 @@ export default function ChatPage() {
 									onClick={() =>
 										void sendSpecialized({
 											action: "skip",
-											question_id: interviewState.current_question_id ?? undefined,
+											question_id:
+												interviewState.current_question_id ?? undefined,
 										})
 									}>
 									<SkipForward className="size-3.5" />
@@ -660,12 +485,13 @@ export default function ChatPage() {
 					) : null}
 
 					{error ? (
-						<p dir="rtl" className="text-right text-xs font-medium text-primary-red">
+						<p
+							dir="rtl"
+							className="text-right text-xs font-medium text-primary-red">
 							{error}
 						</p>
 					) : null}
 
-					{/* Composer input row */}
 					<div dir="rtl" className="flex items-end gap-2.5">
 						<textarea
 							ref={textareaRef}
@@ -691,7 +517,9 @@ export default function ChatPage() {
 							) : isDraft && (mode === "job_search" || mode === "interview") ? (
 								<ResumeModal
 									onSelectResume={(rid) =>
-										void handleDraftAttachmentUpdate({ resume_id: Number(rid) })
+										void handleDraftAttachmentUpdate({
+											resume_id: Number(rid),
+										})
 									}
 								/>
 							) : null}

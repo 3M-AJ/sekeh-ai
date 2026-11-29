@@ -7,6 +7,9 @@ import type { UseChatMessagesReturn } from "./useChatMessages";
 // Services
 import { resumeAPI } from "@/apps/user/features/resume/service/resumeService";
 
+// Hooks
+import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
+
 // Utils
 import {
 	createLocalMessageId,
@@ -109,19 +112,22 @@ export function useChatComposer({
 		if (result.error) setError(result.error);
 	}
 
-	async function handleResumeSelect(resumeId: number | string) {
-		try {
-			const response = await resumeAPI.getResumeById(resumeId);
-			const content = response.data.content;
-			setInputData((current) =>
-				current ? `${current}\n\n${content}` : content,
-			);
-			setError("");
-			requestAnimationFrame(focusTextarea);
-		} catch (resumeError) {
-			console.error(resumeError);
-			setError(i18n.t("chat.resumeUnavailable"));
-		}
+	const loadResumeMutation = useCustomMutation(
+		(resumeId: number | string) => resumeAPI.getResumeById(resumeId),
+		{
+			onSuccess: (response) => {
+				const content = response.data.content;
+				setInputData((current) =>
+					current ? `${current}\n\n${content}` : content,
+				);
+				setError("");
+				requestAnimationFrame(focusTextarea);
+			},
+		},
+	);
+
+	function handleResumeSelect(resumeId: number | string) {
+		loadResumeMutation.mutate(resumeId);
 	}
 
 	return {

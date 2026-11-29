@@ -2,9 +2,8 @@ import { dashboardAPI } from "@/apps/admin/features/dashboard/service/dashboardS
 import { useCustomQuery } from "@/shared/hooks/useCustomQuery";
 
 export function useDashboardPage() {
-	const { data, isPending } = useCustomQuery({
-		key: ["adminStats"],
-		func: dashboardAPI.stats,
+	const { data, isPending } = useCustomQuery(dashboardAPI.stats, {
+		queryKey: ["adminStats"],
 	});
 	return { stats: data?.data, isPending };
 }

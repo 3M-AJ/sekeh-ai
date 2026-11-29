@@ -1,4 +1,6 @@
+import type { AxiosError } from "axios";
 import i18n from "@/shared/i18n";
+import { toast } from "@/shared/lib/toast";
 
 export type ApiErrorPayload = {
 	status?: number | string;
@@ -92,4 +94,31 @@ export function resolveApiError(payload: unknown): ResolvedApiError {
 		data: data?.data,
 		status,
 	};
+}
+
+function isCancelledDedupeError(error: unknown): boolean {
+	return (
+		error instanceof Error &&
+		error.message === "Request cancelled due to duplicate"
+	);
+}
+
+/**
+ * Resolve an Axios/query error and toast the localized message.
+ * Intended for useCustomQuery / useCustomMutation only.
+ */
+export function reportApiError(error: unknown): ResolvedApiError {
+	if (isCancelledDedupeError(error)) {
+		return {
+			message: "",
+			errorKey: undefined,
+			errorCode: undefined,
+		};
+	}
+
+	const axiosError = error as AxiosError<ApiErrorPayload> | undefined;
+	const payload = axiosError?.response?.data ?? error;
+	const resolved = resolveApiError(payload);
+	toast.error(resolved.message);
+	return resolved;
 }
