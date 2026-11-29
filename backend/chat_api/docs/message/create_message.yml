@@ -13,7 +13,10 @@ description: >
     in-progress turns (`action: "answer" | "skip" | "clarify" | "finish"`, `question_id`, `content`).
     Emits `meta`, `interview_state`, `content`, `done`.
   Errors before SSE headers return HTTP 400/401/402/404/409/503. Errors after SSE starts emit
-  `event: error` with `{code, message, retryable}` and do NOT emit `done`.
+  `event: error` with `{status, error, message, errorKey, errorCode, params, data, retryable}` and do NOT emit `done`.
+  All JSON errors use `{status, error, errorKey, errorCode, params, data}`; clients should branch on
+  `errorKey` (stable, i18n-friendly) or `errorCode`, never on the English `error` text. `params` carries
+  interpolation values (e.g. `{"entry": "title"}`) and may be null. There is no top-level `code` field.
 security:
   - BearerAuth: []
 consumes:
@@ -62,14 +65,146 @@ responses:
   200:
     description: Server-Sent Events stream (`meta`, `jobs`/`interview_state`, `content`, `resume_ready`, `done`, or `error`)
   400:
-    description: Validation error (e.g. SEARCH_INPUT_REQUIRED, INTERVIEW_JOB_REQUIRED, RESUME_INPUT_CONFLICT, JOB_INPUT_CONFLICT)
+    description: >
+      Validation error. Example errorKeys: `jobsearch.inputRequired`, `jobsearch.resumeInputConflict`,
+      `interview.jobRequired`, `interview.jobInputConflict`, `interview.resumeInputConflict`,
+      `interview.invalidManualJob`, `interview.manualJobDescInvalid`
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 400
+        error:
+          type: string
+          example: "Please provide usable resume text or searchable job criteria."
+        errorKey:
+          type: string
+          example: jobsearch.inputRequired
+        errorCode:
+          type: integer
+          example: 5008
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   401:
     description: Missing or invalid JWT token
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 401
+        error:
+          type: string
+          example: "missing token: ..."
+        errorKey:
+          type: string
+          example: auth.missingToken
+        errorCode:
+          type: integer
+          example: 1001
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   402:
-    description: Insufficient coins (`INSUFFICIENT_COINS`)
+    description: Insufficient coins (`billing.insufficientCoins`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 402
+        error:
+          type: string
+          example: "Insufficient coins to run job search"
+        errorKey:
+          type: string
+          example: billing.insufficientCoins
+        errorCode:
+          type: integer
+          example: 7003
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   404:
-    description: Chat, resume, or job not found
+    description: Chat, resume, or job not found (`chat.notFound`, `jobsearch.attachmentNotFound`, `interview.jobNotFound`, `interview.resumeNotFound`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 404
+        error:
+          type: string
+          example: "Chat not found"
+        errorKey:
+          type: string
+          example: chat.notFound
+        errorCode:
+          type: integer
+          example: 3007
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   409:
-    description: Conflict (`DRAFT_VERSION_CONFLICT`, `PRICE_CHANGED`, `STALE_QUESTION`, `IDEMPOTENCY_CONFLICT`, `IN_PROGRESS`)
+    description: >
+      Conflict. Example errorKeys: `jobsearch.draftVersionConflict`, `interview.draftVersionConflict`,
+      `jobsearch.alreadyCompleted`, `billing.priceChanged`, `interview.staleQuestion`,
+      `chat.idempotencyConflict`, `chat.operationInProgress`
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 409
+        error:
+          type: string
+          example: "Job search price has changed; please confirm the updated price"
+        errorKey:
+          type: string
+          example: billing.priceChanged
+        errorCode:
+          type: integer
+          example: 7002
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   503:
-    description: Billing not configured (`BILLING_NOT_CONFIGURED`)
+    description: Billing not configured (`billing.notConfigured`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 503
+        error:
+          type: string
+          example: "Billing is not configured"
+        errorKey:
+          type: string
+          example: billing.notConfigured
+        errorCode:
+          type: integer
+          example: 7001
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true

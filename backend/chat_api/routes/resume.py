@@ -28,10 +28,10 @@ def create_resume():
     content = (data.get("content") or "").strip()
 
     if not title:
-        return api_error_from_key("validation.resumeTitleRequired")
+        return api_error_from_key("validation.entryRequired", params={"entry": "title"})
 
     if not content:
-        return api_error_from_key("validation.resumeContentRequired")
+        return api_error_from_key("validation.entryRequired", params={"entry": "content"})
 
     resume = Resume(user_id=user_id, title=title, content=content)
 
@@ -131,13 +131,13 @@ def update_resume(resume_id):
     if "title" in data:
         title = (data.get("title") or "").strip()
         if not title:
-            return api_error_from_key("validation.resumeTitleEmpty")
+            return api_error_from_key("validation.entryEmpty", params={"entry": "title"})
         resume.title = title
 
     if "content" in data:
         content = (data.get("content") or "").strip()
         if not content:
-            return api_error_from_key("validation.resumeContentEmpty")
+            return api_error_from_key("validation.entryEmpty", params={"entry": "content"})
         resume.content = content
 
     db.session.commit()

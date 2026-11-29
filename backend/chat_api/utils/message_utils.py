@@ -29,7 +29,14 @@ def sse(event: str, payload: dict):
     return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
-def sse_error_from_key(error_key: str, *, message=None, retryable=None, data=None):
+def sse_error_from_key(
+    error_key: str,
+    *,
+    message=None,
+    retryable=None,
+    data=None,
+    params=None,
+):
     """Emit an SSE error event using the central error catalog."""
     from chat_api.utils.response_utils import error_dict_from_key
 
@@ -38,6 +45,7 @@ def sse_error_from_key(error_key: str, *, message=None, retryable=None, data=Non
         data=data,
         error=message,
         retryable=retryable,
+        params=params,
     )
     # SSE consumers historically read `message`; keep both for clarity.
     payload["message"] = payload.get("error")

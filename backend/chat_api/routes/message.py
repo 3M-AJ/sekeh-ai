@@ -30,6 +30,8 @@ from ..service.job_search import SearchInfrastructureError, execute_job_search
 from ..service.message_stream import stream_bot_reply
 from ..service.mock_interview import (
     InterviewModelError,
+    InterviewStateMissingError,
+    StaleQuestionError,
     build_public_interview_state,
     handle_interview_turn,
     start_interview,
@@ -182,8 +184,8 @@ def create_message(chat_id):
     content = (raw_content or "").strip()
     if len(content) > max_input:
         return api_error_from_key(
-            "validation.contentTooLong",
-            error=f"content exceeds max length ({max_input} chars)",
+            "validation.entryTooLong",
+            params={"entry": "content", "max": max_input},
         )
 
     raw_resume_text = body.get("resume_text")
@@ -192,8 +194,8 @@ def create_message(chat_id):
     resume_text = (raw_resume_text or "").strip()
     if len(resume_text) > max_resume:
         return api_error_from_key(
-            "validation.resumeTextTooLong",
-            error=f"resume_text exceeds max length ({max_resume} chars)",
+            "validation.entryTooLong",
+            params={"entry": "resume_text", "max": max_resume},
         )
 
     mode = chat.mode or "general"
@@ -203,7 +205,9 @@ def create_message(chat_id):
     # ============================================================
     if mode == "general":
         if not content:
-            return api_error_from_key("validation.contentRequired")
+            return api_error_from_key(
+                "validation.entryRequired", params={"entry": "content"}
+            )
 
         user_msg = Message(chat_id=chat_id, content=content, role="user")
         db.session.add(user_msg)
@@ -359,17 +363,20 @@ def _handle_resume_builder_post(chat, user_id, body, content, idem_key, idem_rec
             yield from _replay_sse_events(replay_payload)
         except ValueError as exc:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, str(exc), "اطلاعات کافی برای ذخیره رزومه وجود ندارد.")
-            # ValueError("RESUME_INFO_INCOMPLETE") (or ResumeInfoIncompleteError) is the only
-            # expected ValueError from the resume builder; anything else is a generic builder error.
             resume_error_key = (
                 getattr(exc, "error_key", None)
                 or ("resume.infoIncomplete" if str(exc) == "RESUME_INFO_INCOMPLETE" else "resume.builderError")
             )
+            _mark_op_failed(
+                op_id,
+                idem_id,
+                resume_error_key,
+                "Resume builder validation failed.",
+            )
             yield sse_error_from_key(resume_error_key, retryable=True)
         except Exception:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, "RESUME_BUILDER_ERROR", "خطا در پردازش رزومه‌ساز")
+            _mark_op_failed(op_id, idem_id, "resume.builderError", "Resume builder processing error.")
             yield sse_error_from_key("resume.builderError", retryable=True)
 
     return _sse_response(_gen())
@@ -490,7 +497,13 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
             )
             reservation_id = reservation.reservation_id
         except InsufficientCoinsError as exc:
-            _mark_op_failed(op_id, idem_rec.id, exc.code, str(exc), http_status=402)
+            _mark_op_failed(
+                op_id,
+                idem_rec.id,
+                getattr(exc, "error_key", "billing.insufficientCoins"),
+                str(exc),
+                http_status=402,
+            )
             return api_error_from_key(
                 getattr(exc, "error_key", "billing.insufficientCoins"),
                 data={
@@ -538,10 +551,12 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
                         _mark_op_failed(
                             op_id,
                             idem_id,
-                            "RESERVATION_NOT_CAPTURABLE",
+                            "billing.reservationNotCapturable",
                             "Coin reservation expired before search could be finalized.",
                         )
-                        yield sse_error_from_key("jobsearch.reservationExpired", retryable=True)
+                        yield sse_error_from_key(
+                            "billing.reservationNotCapturable", retryable=True
+                        )
                         return
                     charged = True
             else:
@@ -624,16 +639,16 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
             db.session.rollback()
             if reservation_id is not None:
                 release_reservation(reservation_id, reason="infrastructure_error", commit=True)
+            search_error_key = getattr(
+                exc, "error_key", "jobsearch.infrastructureError"
+            )
             _mark_op_failed(
                 op_id,
                 idem_id,
-                "SEARCH_INFRASTRUCTURE_ERROR",
+                search_error_key,
                 "Search service is temporarily unavailable.",
             )
-            yield sse_error_from_key(
-                getattr(exc, "error_key", "jobsearch.infrastructureError"),
-                retryable=True,
-            )
+            yield sse_error_from_key(search_error_key, retryable=True)
         except Exception:
             db.session.rollback()
             if reservation_id is not None:
@@ -641,7 +656,7 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
             _mark_op_failed(
                 op_id,
                 idem_id,
-                "SEARCH_FAILED",
+                "jobsearch.failed",
                 "Job search failed unexpectedly.",
             )
             yield sse_error_from_key("jobsearch.failed", retryable=True)
@@ -715,12 +730,15 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
 
             if not m_title:
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error_from_key("interview.manualJobTitleRequired")
+                return api_error_from_key(
+                    "validation.entryRequired",
+                    params={"entry": "manual_job_title"},
+                )
             if len(m_title) > max_t:
                 fail_idempotency(idem_rec, http_status=400)
                 return api_error_from_key(
-                    "interview.manualJobTitleTooLong",
-                    error=f"manual_job.title exceeds {max_t} chars",
+                    "validation.entryTooLong",
+                    params={"entry": "manual_job_title", "max": max_t},
                 )
             if not m_desc or is_link_only_text(m_desc):
                 fail_idempotency(idem_rec, http_status=400)
@@ -728,8 +746,8 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
             if len(m_desc) > max_d:
                 fail_idempotency(idem_rec, http_status=400)
                 return api_error_from_key(
-                    "interview.manualJobDescTooLong",
-                    error=f"manual_job.description exceeds {max_d} chars",
+                    "validation.entryTooLong",
+                    params={"entry": "manual_job_description", "max": max_d},
                 )
 
             job_snapshot = {
@@ -808,14 +826,22 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
                 yield from _replay_sse_events(replay_payload)
             except InterviewModelError as exc:
                 db.session.rollback()
-                _mark_op_failed(op_id, idem_id, "INTERVIEW_MODEL_ERROR", "Failed to generate first interview question.")
-                yield sse_error_from_key(
-                    getattr(exc, "error_key", "interview.modelError"),
-                    retryable=True,
+                interview_error_key = getattr(exc, "error_key", "interview.modelError")
+                _mark_op_failed(
+                    op_id,
+                    idem_id,
+                    interview_error_key,
+                    "Failed to generate first interview question.",
                 )
+                yield sse_error_from_key(interview_error_key, retryable=True)
             except Exception:
                 db.session.rollback()
-                _mark_op_failed(op_id, idem_id, "INTERVIEW_ERROR", "Unexpected error starting interview.")
+                _mark_op_failed(
+                    op_id,
+                    idem_id,
+                    "interview.startError",
+                    "Unexpected error starting interview.",
+                )
                 yield sse_error_from_key("interview.startError", retryable=True)
 
         return _sse_response(_gen_start())
@@ -885,20 +911,34 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
             }
             _mark_op_succeeded(op_id, idem_id, result["bot_message"].message_id, replay_payload)
             yield from _replay_sse_events(replay_payload)
-        except PermissionError:
+        except StaleQuestionError as exc:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, "STALE_QUESTION", "Question is no longer current.")
-            yield sse_error_from_key("interview.staleQuestion", retryable=False)
+            stale_key = getattr(exc, "error_key", "interview.staleQuestion")
+            _mark_op_failed(op_id, idem_id, stale_key, "Question is no longer current.")
+            yield sse_error_from_key(stale_key, retryable=False)
+        except InterviewStateMissingError as exc:
+            db.session.rollback()
+            missing_key = getattr(exc, "error_key", "interview.stateMissing")
+            _mark_op_failed(op_id, idem_id, missing_key, "Interview state is missing.")
+            yield sse_error_from_key(missing_key, retryable=False)
         except InterviewModelError as exc:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, "INTERVIEW_MODEL_ERROR", "Model failed to produce a valid interview turn.")
-            yield sse_error_from_key(
-                getattr(exc, "error_key", "interview.modelError"),
-                retryable=True,
+            interview_error_key = getattr(exc, "error_key", "interview.modelError")
+            _mark_op_failed(
+                op_id,
+                idem_id,
+                interview_error_key,
+                "Model failed to produce a valid interview turn.",
             )
+            yield sse_error_from_key(interview_error_key, retryable=True)
         except Exception:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, "INTERVIEW_ERROR", "Unexpected interview error.")
+            _mark_op_failed(
+                op_id,
+                idem_id,
+                "interview.turnError",
+                "Unexpected interview error.",
+            )
             yield sse_error_from_key("interview.turnError", retryable=True)
 
     return _sse_response(_gen_turn())

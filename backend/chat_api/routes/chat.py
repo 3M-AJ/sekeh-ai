@@ -387,9 +387,11 @@ def update_chat_title(chat_id):
     new_title = (data.get("title") or "").strip()
 
     if not new_title:
-        return api_error_from_key("validation.titleRequired")
+        return api_error_from_key("validation.entryRequired", params={"entry": "title"})
     if len(new_title) > 60:
-        return api_error_from_key("validation.titleTooLong")
+        return api_error_from_key(
+            "validation.entryTooLong", params={"entry": "title", "max": 60}
+        )
 
     chat.title = new_title
     db.session.commit()

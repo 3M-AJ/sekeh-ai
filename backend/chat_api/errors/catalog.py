@@ -39,18 +39,15 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
     "auth.adminRequired": ErrorEntry(1010, 403, "Access denied: admin role required"),
     "auth.wrongCurrentPassword": ErrorEntry(1011, 401, "Current password is incorrect"),
 
-    # ── Validation 2xxx ────────────────────────────────────────
-    "validation.usernameRequired": ErrorEntry(2001, 400, "Username is required"),
-    "validation.usernameLength": ErrorEntry(2002, 400, "Username length must be 3-32"),
-    "validation.usernameChars": ErrorEntry(2003, 400, "Username contains invalid characters"),
-    "validation.passwordRequired": ErrorEntry(2004, 400, "Password is required"),
-    "validation.passwordLength": ErrorEntry(2005, 400, "Password length must be 8-128"),
-    "validation.passwordNeedsLetter": ErrorEntry(2006, 400, "Password must contain at least one letter"),
-    "validation.passwordNeedsDigit": ErrorEntry(2007, 400, "Password must contain at least one digit"),
-    "validation.emailTooLong": ErrorEntry(2008, 400, "Email is too long"),
-    "validation.emailFormat": ErrorEntry(2009, 400, "Invalid email format"),
-    "validation.phoneTooLong": ErrorEntry(2010, 400, "Phone number is too long"),
-    "validation.phoneFormat": ErrorEntry(2011, 400, "Invalid phone number format"),
+    # ── Validation 2xxx (generic + domain) ─────────────────────
+    "validation.entryRequired": ErrorEntry(2001, 400, "{entry} is required"),
+    "validation.entryEmpty": ErrorEntry(2002, 400, "{entry} cannot be empty"),
+    "validation.entryTooLong": ErrorEntry(2003, 400, "{entry} exceeds {max} characters"),
+    "validation.entryTooShort": ErrorEntry(2004, 400, "{entry} must be at least {min} characters"),
+    "validation.entryLength": ErrorEntry(2005, 400, "{entry} length must be {min}-{max}"),
+    "validation.invalidEntry": ErrorEntry(2006, 400, "You have entered an invalid {entry}"),
+    "validation.passwordNeedsLetter": ErrorEntry(2007, 400, "Password must contain at least one letter"),
+    "validation.passwordNeedsDigit": ErrorEntry(2008, 400, "Password must contain at least one digit"),
     "validation.invalidJson": ErrorEntry(2101, 400, "Malformed JSON request body"),
     "validation.invalidMode": ErrorEntry(2102, 400, "Invalid chat mode"),
     "validation.incompatibleFields": ErrorEntry(2103, 400, "Fields not allowed for this mode"),
@@ -64,24 +61,13 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
     "validation.sourceChatWrongMode": ErrorEntry(2111, 400, "source_search_chat_id must reference a job_search chat"),
     "validation.jobNotInSourceChat": ErrorEntry(2112, 400, "job_id was not found in the source search chat results"),
     "validation.draftVersionRequired": ErrorEntry(2113, 400, "draft_version integer is required"),
-    "validation.titleRequired": ErrorEntry(2114, 400, "Title is required"),
-    "validation.titleTooLong": ErrorEntry(2115, 400, "Title is too long (max 60 chars)"),
     "validation.invalidContent": ErrorEntry(2116, 400, "Content must be a string"),
-    "validation.contentTooLong": ErrorEntry(2117, 400, "Content exceeds max length"),
     "validation.invalidResumeTextType": ErrorEntry(2118, 400, "resume_text must be a string"),
-    "validation.resumeTextTooLong": ErrorEntry(2119, 400, "resume_text exceeds max length"),
-    "validation.contentRequired": ErrorEntry(2120, 400, "Content is required"),
     "validation.invalidPagination": ErrorEntry(2121, 400, "page and per_page must be integers"),
-    "validation.jobUrlRequired": ErrorEntry(2122, 400, "job_url is required"),
     "validation.jobUrlQueryRequired": ErrorEntry(2123, 400, "job_url query param is required"),
     "validation.passwordsRequired": ErrorEntry(2124, 400, "Current and new password are required"),
     "validation.requirementsType": ErrorEntry(2125, 400, "requirements must be list or object"),
-    "validation.fieldEmpty": ErrorEntry(2126, 400, "Field cannot be empty"),
     "validation.noValidFields": ErrorEntry(2127, 400, "No valid fields provided"),
-    "validation.resumeTitleRequired": ErrorEntry(2201, 400, "Title is required"),
-    "validation.resumeContentRequired": ErrorEntry(2202, 400, "Content is required"),
-    "validation.resumeTitleEmpty": ErrorEntry(2203, 400, "Title cannot be empty"),
-    "validation.resumeContentEmpty": ErrorEntry(2204, 400, "Content cannot be empty"),
 
     # ── Chat 3xxx ──────────────────────────────────────────────
     "chat.idempotencyConflict": ErrorEntry(3001, 409, "Idempotency-Key was already used with a different request payload"),
@@ -127,7 +113,6 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
     "jobsearch.emptySummary": ErrorEntry(5204, 500, "Empty search summary"),
     "jobsearch.infrastructureError": ErrorEntry(5205, 503, "Search infrastructure temporarily unavailable"),
     "jobsearch.failed": ErrorEntry(5206, 500, "Unexpected search failure"),
-    "jobsearch.reservationExpired": ErrorEntry(5207, 409, "Coin reservation expired; no charge"),
 
     # ── Interview 6xxx ─────────────────────────────────────────
     "interview.alreadyCompleted": ErrorEntry(6001, 409, "This mock interview is already completed. Create a new chat to practice again."),
@@ -138,10 +123,7 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
     "interview.jobRequired": ErrorEntry(6006, 400, "A job posting is required to start the mock interview."),
     "interview.jobNotFound": ErrorEntry(6007, 404, "Selected job posting was not found"),
     "interview.invalidManualJob": ErrorEntry(6008, 400, "manual_job must be an object with title and description"),
-    "interview.manualJobTitleRequired": ErrorEntry(6009, 400, "manual_job.title is required"),
-    "interview.manualJobTitleTooLong": ErrorEntry(6010, 400, "manual_job.title exceeds max length"),
     "interview.manualJobDescInvalid": ErrorEntry(6011, 400, "manual_job.description must contain actual job responsibilities"),
-    "interview.manualJobDescTooLong": ErrorEntry(6012, 400, "manual_job.description exceeds max length"),
     "interview.resumeInputConflict": ErrorEntry(6013, 400, "Cannot use both a selected saved resume and pasted resume_text simultaneously."),
     "interview.resumeNotFound": ErrorEntry(6014, 404, "Selected resume not found"),
     "interview.invalidResumeText": ErrorEntry(6015, 400, "Provided resume_text is too short or invalid"),
@@ -186,6 +168,7 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
 
     # ── Generic 9xxx ───────────────────────────────────────────
     "generic.unknown": ErrorEntry(9001, 500, "An unexpected error occurred"),
+    "generic.network": ErrorEntry(9002, 503, "Network error. Check your connection and try again"),
 }
 
 
@@ -202,16 +185,27 @@ def build_error_payload(
     http_status: int | None = None,
     data=None,
     error: str | None = None,
+    params: dict | None = None,
 ) -> tuple[dict, int]:
-    """Build the standard error dict and resolved HTTP status."""
+    """Build the standard error dict and resolved HTTP status.
+
+    `params` is for i18n interpolation only (sibling of `data`).
+    """
     known = error_key in ERROR_CATALOG
     entry = get_error(error_key if known else "generic.unknown")
     status = http_status if http_status is not None else entry.http_status
+    fallback = entry.message
+    if params and error is None:
+        try:
+            fallback = entry.message.format(**params)
+        except (KeyError, ValueError):
+            fallback = entry.message
     payload = {
         "status": status,
-        "error": error if error is not None else entry.message,
+        "error": error if error is not None else fallback,
         "errorKey": error_key if error_key else "generic.unknown",
         "errorCode": entry.code,
         "data": data,
+        "params": params,
     }
     return payload, status

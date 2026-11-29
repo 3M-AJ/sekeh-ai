@@ -42,10 +42,97 @@ responses:
   201:
     description: Chat created successfully
   400:
-    description: Invalid JSON, unknown mode, missing Idempotency-Key, or incompatible fields
+    description: >
+      Invalid JSON, unknown mode, missing Idempotency-Key, or incompatible fields
+      (e.g. `validation.invalidJson`, `validation.invalidMode`, `validation.idempotencyKeyRequired`,
+      `validation.incompatibleFields`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 400
+        error:
+          type: string
+          example: "Idempotency-Key header is required"
+        errorKey:
+          type: string
+          example: validation.idempotencyKeyRequired
+        errorCode:
+          type: integer
+          example: 2105
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   401:
     description: Missing or invalid JWT token
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 401
+        error:
+          type: string
+          example: "missing token: ..."
+        errorKey:
+          type: string
+          example: auth.missingToken
+        errorCode:
+          type: integer
+          example: 1001
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   404:
-    description: Referenced resume, job, or source search chat not found
+    description: Referenced resume, job, or source search chat not found (`chat.resumeNotFound`, `chat.jobNotFound`, `validation.sourceChatNotFound`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 404
+        error:
+          type: string
+          example: "Resume not found"
+        errorKey:
+          type: string
+          example: chat.resumeNotFound
+        errorCode:
+          type: integer
+          example: 3003
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   409:
-    description: Idempotency-Key conflict or in-progress duplicate request
+    description: Idempotency-Key conflict or in-progress duplicate request (`chat.idempotencyConflict`, `chat.createInProgress`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 409
+        error:
+          type: string
+          example: "Idempotency-Key was already used with a different request payload"
+        errorKey:
+          type: string
+          example: chat.idempotencyConflict
+        errorCode:
+          type: integer
+          example: 3001
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true

@@ -12,51 +12,48 @@ def api_ok(data=None, message="ok", http_status=200):
     return jsonify(payload), http_status
 
 
-def api_error_from_key(error_key, *, http_status=None, data=None, error=None):
+def api_error_from_key(
+    error_key,
+    *,
+    http_status=None,
+    data=None,
+    error=None,
+    params=None,
+):
     """Return a standardized error response from a catalog errorKey."""
+    # Allow validators to return (error_key, params)
+    if isinstance(error_key, tuple):
+        key, maybe_params = error_key[0], error_key[1] if len(error_key) > 1 else None
+        if params is None:
+            params = maybe_params
+        error_key = key
+
     payload, status = build_error_payload(
         error_key,
         http_status=http_status,
         data=data,
         error=error,
+        params=params,
     )
     return jsonify(payload), status
 
 
-def api_error(message="error", http_status=400, data=None, code=None, error_key=None):
-    """
-    Backward-compatible wrapper.
-
-    Prefer api_error_from_key(error_key, ...) for new call sites.
-    If error_key is provided, catalog fields are used.
-    If only a legacy string `code` is passed, it is ignored in favor of
-    error_key when both are present; without error_key, falls back to
-    generic.unknown while preserving the human message.
-    """
-    if error_key:
-        return api_error_from_key(
-            error_key,
-            http_status=http_status,
-            data=data,
-            error=message if message and message != "error" else None,
-        )
-
-    payload, status = build_error_payload(
-        "generic.unknown",
-        http_status=http_status,
-        data=data,
-        error=message,
-    )
-    return jsonify(payload), status
-
-
-def error_dict_from_key(error_key, *, http_status=None, data=None, error=None, retryable=None):
+def error_dict_from_key(
+    error_key,
+    *,
+    http_status=None,
+    data=None,
+    error=None,
+    retryable=None,
+    params=None,
+):
     """Build an error dict (for JWT loaders / SSE) without jsonify."""
     payload, status = build_error_payload(
         error_key,
         http_status=http_status,
         data=data,
         error=error,
+        params=params,
     )
     if retryable is not None:
         payload["retryable"] = retryable

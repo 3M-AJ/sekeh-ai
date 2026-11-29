@@ -26,7 +26,7 @@ def toggle_bookmark():
 
     job_url = (data.get("job_url") or "").strip()
     if not job_url:
-        return api_error_from_key("validation.jobUrlRequired")
+        return api_error_from_key("validation.entryRequired", params={"entry": "job_url"})
 
     existing = Bookmark.query.filter_by(user_id=user_id, job_url=job_url).first()
 

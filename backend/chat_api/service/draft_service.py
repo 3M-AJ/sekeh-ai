@@ -154,7 +154,6 @@ def build_draft_payload(chat: Chat, user_id: int) -> dict | None:
                 "configured": False,
                 "errorKey": error_key,
                 "errorCode": entry.code,
-                "error_code": error_key,
                 "message": str(exc),
             }
 

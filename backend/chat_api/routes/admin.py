@@ -296,7 +296,9 @@ def update_job(job_id):
             elif field != "requirements" and value is not None:
                 value = str(value).strip()
                 if field in ("job_title", "company_name") and not value:
-                    return api_error_from_key("validation.fieldEmpty")
+                    return api_error_from_key(
+                        "validation.entryEmpty", params={"entry": field}
+                    )
             setattr(job, field, value)
             updated = True
 

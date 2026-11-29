@@ -13,12 +13,10 @@ from ..models.workflow import WorkflowOperation
 
 class BillingConfigError(RuntimeError):
     error_key = "billing.notConfigured"
-    code = "BILLING_NOT_CONFIGURED"  # legacy alias
 
 
 class InsufficientCoinsError(RuntimeError):
     error_key = "billing.insufficientCoins"
-    code = "INSUFFICIENT_COINS"  # legacy alias
 
     def __init__(self, required_coins: int, balance_coins: int):
         super().__init__("Insufficient coins for job search")
@@ -28,7 +26,6 @@ class InsufficientCoinsError(RuntimeError):
 
 class PriceChangedError(RuntimeError):
     error_key = "billing.priceChanged"
-    code = "PRICE_CHANGED"  # legacy alias
 
     def __init__(self, billing_info: dict):
         super().__init__("Job search price has changed; please confirm the updated price")

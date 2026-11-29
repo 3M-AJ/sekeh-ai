@@ -14,8 +14,23 @@ from .qom_llm import qom_chat
 
 
 class InterviewModelError(RuntimeError):
-    code = "INTERVIEW_MODEL_ERROR"  # legacy; prefer error_key
-    error_key = "interview.modelError"
+    def __init__(self, message: str, *, error_key: str = "interview.modelError"):
+        super().__init__(message)
+        self.error_key = error_key
+
+
+class InterviewStateMissingError(RuntimeError):
+    error_key = "interview.stateMissing"
+
+    def __init__(self, message: str = "Interview state is missing"):
+        super().__init__(message)
+
+
+class StaleQuestionError(PermissionError):
+    error_key = "interview.staleQuestion"
+
+    def __init__(self, message: str = "Question is no longer current"):
+        super().__init__(message)
 
 
 INTERVIEWER_SYSTEM_PROMPT = """
@@ -116,7 +131,10 @@ def _call_structured_interviewer(messages: list[dict], expected_type: str) -> di
     try:
         raw = qom_chat(messages, temperature=0.2, max_tokens=900)
     except Exception as exc:
-        raise InterviewModelError("Interview service is temporarily unavailable") from exc
+        raise InterviewModelError(
+            "Interview service is temporarily unavailable",
+            error_key="interview.modelUnavailable",
+        ) from exc
 
     parsed = validator(_parse_json_object(raw))
     if parsed:
@@ -138,11 +156,17 @@ def _call_structured_interviewer(messages: list[dict], expected_type: str) -> di
     try:
         raw_retry = qom_chat(retry_messages, temperature=0.1, max_tokens=900)
     except Exception as exc:
-        raise InterviewModelError("Interview service is temporarily unavailable") from exc
+        raise InterviewModelError(
+            "Interview service is temporarily unavailable",
+            error_key="interview.modelUnavailable",
+        ) from exc
 
     parsed_retry = validator(_parse_json_object(raw_retry))
     if not parsed_retry:
-        raise InterviewModelError("Could not generate a valid structured interview response")
+        raise InterviewModelError(
+            "Could not generate a valid structured interview response",
+            error_key="interview.invalidModelOutput",
+        )
     return parsed_retry
 
 
@@ -401,7 +425,7 @@ def handle_interview_turn(
     """
     ctx = chat.workflow_context
     if not ctx or not ctx.interview_state_json or not ctx.snapshot_json:
-        raise ValueError("INTERVIEW_STATE_MISSING")
+        raise InterviewStateMissingError()
 
     state = json.loads(json.dumps(ctx.interview_state_json))
     snapshot = json.loads(json.dumps(ctx.snapshot_json))
@@ -411,7 +435,7 @@ def handle_interview_turn(
     current_qid = state.get("current_question_id")
     if action in ("answer", "skip", "clarify"):
         if not question_id or question_id != current_qid:
-            raise PermissionError("STALE_QUESTION")
+            raise StaleQuestionError()
 
     # ------------------------------------------------------------
     # CLARIFY: rephrase current question without consuming slot
