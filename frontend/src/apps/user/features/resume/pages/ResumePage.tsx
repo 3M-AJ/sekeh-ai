@@ -1,4 +1,3 @@
-import { useRef, useState } from "react";
 import {
 	BriefcaseBusiness,
 	Download,
@@ -7,8 +6,6 @@ import {
 	Pencil,
 	Plus,
 } from "lucide-react";
-import { useNavigate } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 // Components
@@ -21,23 +18,11 @@ import Button from "@/shared/components/ui/Button";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 import { ResumeListSkeleton } from "@/shared/components/feedback/Skeleton";
 
-// Hooks & Services
+// Hooks
 import { useResumePage } from "@/apps/user/features/resume/hooks/useResumePage";
-import { resumeAPI } from "@/apps/user/features/resume/service/resumeService";
-import {
-	chatAPI,
-	createIdempotencyKey,
-} from "@/apps/user/features/chat/service/chatService";
-import { toast } from "@/shared/lib/toast";
 
 export default function ResumePage() {
 	const { t } = useTranslation("common");
-	const navigate = useNavigate();
-	const queryClient = useQueryClient();
-	const [downloadingId, setDownloadingId] = useState<number | string | null>(null);
-	const [searchingId, setSearchingId] = useState<number | string | null>(null);
-	const searchKeyRef = useRef<Record<string, string>>({});
-
 	const {
 		formData,
 		editingId,
@@ -52,48 +37,12 @@ export default function ResumePage() {
 		validate,
 		handleChange,
 		handleSubmit,
+		handleDownload,
+		handleSearchWithResume,
+		downloadingId,
+		searchingId,
 		isPending,
 	} = useResumePage();
-
-	async function handleDownload(id: number | string, title: string) {
-		if (downloadingId) return;
-		setDownloadingId(id);
-		try {
-			await resumeAPI.downloadResumePdf(id, title);
-		} catch {
-			toast.error(
-				t("resume.downloadFailed", { defaultValue: "دانلود فایل PDF رزومه با خطا مواجه شد." }),
-			);
-		} finally {
-			setDownloadingId(null);
-		}
-	}
-
-	async function handleSearchWithResume(id: number) {
-		if (searchingId) return;
-		setSearchingId(id);
-		const mapKey = String(id);
-		const idemKey =
-			searchKeyRef.current[mapKey] ?? createIdempotencyKey(`js-res-${id}`);
-		searchKeyRef.current[mapKey] = idemKey;
-		try {
-			const res = await chatAPI.newChat(
-				{ mode: "job_search", resume_id: id },
-				idemKey,
-			);
-			delete searchKeyRef.current[mapKey];
-			await queryClient.invalidateQueries({ queryKey: ["chatHistory"] });
-			navigate(`/chats/${res.data.chat.chat_id}`);
-		} catch {
-			toast.error(
-				t("resume.searchShortcutFailed", {
-					defaultValue: "ایجاد چت جستجوی شغل با این رزومه با خطا مواجه شد.",
-				}),
-			);
-		} finally {
-			setSearchingId(null);
-		}
-	}
 
 	return (
 		<>
@@ -141,9 +90,9 @@ export default function ResumePage() {
 										type="button"
 										variant="primary"
 										size="sm"
-										onClick={() => void handleSearchWithResume(Number(resume.id))}
-										disabled={searchingId === resume.id}>
-										{searchingId === resume.id ? (
+										onClick={() => handleSearchWithResume(Number(resume.id))}
+										disabled={searchingId === Number(resume.id)}>
+										{searchingId === Number(resume.id) ? (
 											<LoaderCircle className="size-4 animate-spin" />
 										) : (
 											<>
@@ -160,7 +109,7 @@ export default function ResumePage() {
 										type="button"
 										variant="outline"
 										size="sm"
-										onClick={() => void handleDownload(resume.id, resume.title)}
+										onClick={() => handleDownload(resume.id, resume.title)}
 										disabled={downloadingId === resume.id}>
 										{downloadingId === resume.id ? (
 											<LoaderCircle className="size-4 animate-spin" />
@@ -168,7 +117,9 @@ export default function ResumePage() {
 											<>
 												<Download className="size-4" />
 												<span>
-													{t("resume.downloadPdf", { defaultValue: "دانلود PDF" })}
+													{t("resume.downloadPdf", {
+														defaultValue: "دانلود PDF",
+													})}
 												</span>
 											</>
 										)}

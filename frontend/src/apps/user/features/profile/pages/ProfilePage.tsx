@@ -1,9 +1,5 @@
-import { useEffect } from "react";
 import { Sparkles, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
-
-// Services
-import { profileAPI } from "@/apps/user/features/profile/service/profileService";
 
 // Components
 import ChangePasswordDialog from "@/apps/user/features/profile/components/ChangePasswordDialog";
@@ -14,29 +10,14 @@ import Section from "@/shared/components/layout/Section";
 import { ProfileSkeleton } from "@/shared/components/feedback/Skeleton";
 
 // Hooks
-import { useCustomQuery } from "@/shared/hooks/useCustomQuery";
-import useProfile from "@/apps/user/features/profile/store/profileStore";
+import { useProfilePage } from "@/apps/user/features/profile/hooks/useProfilePage";
 
 // Utils
 import { formatDate } from "@/shared/lib/date";
 
 export default function ProfilePage() {
 	const { t } = useTranslation("common");
-	const { getProfile } = profileAPI;
-	const { profile, setProfile } = useProfile();
-
-	const { data, refetch, isPending } = useCustomQuery({
-		key: ["prfoileInfo"],
-		func: getProfile,
-	});
-
-	useEffect(() => {
-		if (data?.data) {
-			setProfile(data.data.user);
-		}
-	}, [data?.data, setProfile]);
-
-	const showSkeleton = isPending && !profile;
+	const { profile, refetch, showSkeleton } = useProfilePage();
 
 	return (
 		<Section

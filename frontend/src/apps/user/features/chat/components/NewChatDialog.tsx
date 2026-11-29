@@ -1,6 +1,5 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useNavigate } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import {
 	BriefcaseBusiness,
 	FilePlus2,
@@ -26,7 +25,7 @@ import GrowableButton from "@/shared/components/ui/GrowableButton";
 
 // Hooks
 import { useDialogContext } from "@/app/contexts/useDialogContext";
-import { toast } from "@/shared/lib/toast";
+import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
 import { cn } from "@/shared/lib/cn";
 
 const MODE_OPTIONS: Array<{
@@ -63,38 +62,32 @@ const MODE_OPTIONS: Array<{
 
 export default function NewChatDialog() {
 	const { t } = useTranslation("common");
-	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const dialog = useDialogContext();
-
-	const [creatingMode, setCreatingMode] = useState<ChatMode | null>(null);
-	// Reuse Idempotency-Key across retries of the same mode selection so double-clicks never duplicate
 	const keyByModeRef = useRef<Partial<Record<ChatMode, string>>>({});
 
-	async function handleSelectMode(mode: ChatMode) {
+	const { mutate, isPending, variables } = useCustomMutation(
+		(vars: { mode: ChatMode; idemKey: string }) =>
+			chatAPI.newChat({ mode: vars.mode }, vars.idemKey),
+		{
+			invalidateKeys: ["chatHistory"],
+			onSuccess: (res, vars) => {
+				delete keyByModeRef.current[vars.mode];
+				dialog.closeDialog();
+				navigate(`/chats/${res.data.chat.chat_id}`);
+			},
+		},
+	);
+
+	const creatingMode = isPending ? (variables?.mode ?? null) : null;
+
+	function handleSelectMode(mode: ChatMode) {
 		if (creatingMode || isChatModeDisabled(mode)) return;
-		setCreatingMode(mode);
 
 		const idemKey =
 			keyByModeRef.current[mode] ?? createIdempotencyKey(`create-${mode}`);
 		keyByModeRef.current[mode] = idemKey;
-
-		try {
-			const res = await chatAPI.newChat({ mode }, idemKey);
-			delete keyByModeRef.current[mode];
-			const { chat } = res.data;
-			await queryClient.invalidateQueries({ queryKey: ["chatHistory"] });
-			dialog.closeDialog();
-			navigate(`/chats/${chat.chat_id}`);
-		} catch {
-			toast.error(
-				t("chat.createFailed", {
-					defaultValue: "ایجاد چت جدید با خطا مواجه شد.",
-				}),
-			);
-		} finally {
-			setCreatingMode(null);
-		}
+		mutate({ mode, idemKey });
 	}
 
 	return (
@@ -128,7 +121,7 @@ export default function NewChatDialog() {
 							aria-busy={isLoading}
 							onClick={() => {
 								if (isBlocked || isLoading) return;
-								void handleSelectMode(mode);
+								handleSelectMode(mode);
 							}}
 							className={cn(
 								"flex cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-surface p-4 text-right transition-all duration-150",

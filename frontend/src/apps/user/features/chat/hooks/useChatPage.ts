@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useParams } from "react-router";
 
 import { useChatComposer } from "./useChatComposer";
+import { useChatDraftControls } from "./useChatDraftControls";
 import { useChatMessages } from "./useChatMessages";
 import { useChatScroll } from "./useChatScroll";
 
@@ -28,11 +29,16 @@ export function useChatPage() {
 		textareaRef,
 		shouldAutoScrollRef,
 	});
+	const draftControls = useChatDraftControls({ messages, composer });
 
 	return {
 		...messages,
 		...composer,
 		...scroll,
+		...draftControls,
+		textareaRef,
+		handleResumeSelect: composer.handleResumeSelect,
+		abort: messages.abort,
 	};
 }
 
