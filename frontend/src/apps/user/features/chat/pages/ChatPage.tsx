@@ -175,10 +175,15 @@ export default function ChatPage() {
 		});
 
 		if (!result.success) {
-			if (result.errorCode === "PRICE_CHANGED" && result.errorData?.billing) {
+			if (result.errorKey === "billing.priceChanged" && result.errorData?.billing) {
 				setUpdatedBilling(result.errorData.billing as DraftBilling);
 			}
-			if (result.errorCode === "DRAFT_VERSION_CONFLICT" || result.errorCode === "STALE_QUESTION") {
+			if (
+				result.errorKey === "jobsearch.draftVersionConflict" ||
+				result.errorKey === "interview.draftVersionConflict" ||
+				result.errorKey === "chat.draftVersionConflict" ||
+				result.errorKey === "interview.staleQuestion"
+			) {
 				await refetchMessages();
 			}
 			if (result.error) setError(result.error);

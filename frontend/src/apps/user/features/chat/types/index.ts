@@ -89,6 +89,9 @@ export interface DraftBilling {
 	price_token?: string;
 	mode?: string;
 	configured?: boolean;
+	errorKey?: string;
+	errorCode?: number;
+	/** @deprecated prefer errorKey */
 	error_code?: string;
 	message?: string;
 }

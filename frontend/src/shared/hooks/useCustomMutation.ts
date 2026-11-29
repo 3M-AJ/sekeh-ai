@@ -9,10 +9,10 @@ import type { AxiosError } from "axios";
 
 // Types
 import type { Exceptions } from "@/shared/api/client";
+import { resolveApiError } from "@/shared/api/resolveApiError";
 
 // Utils
 import { toast } from "@/shared/lib/toast";
-import i18n from "@/shared/i18n";
 
 export function useCustomMutation<
 	TData = unknown,
@@ -46,9 +46,8 @@ export function useCustomMutation<
 			options?.onError?.(data, variables, onMutateResult, context);
 
 			const error = data as AxiosError<Exceptions>;
-			toast.error(
-				error.response?.data.error ?? i18n.t("toasts:common.error.unknown"),
-			);
+			const resolved = resolveApiError(error.response?.data);
+			toast.error(resolved.message);
 		},
 	});
 }

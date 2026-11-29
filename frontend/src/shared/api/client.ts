@@ -4,16 +4,20 @@ import i18n from "@/shared/i18n";
 import { toast } from "@/shared/lib/toast";
 import { removeTokens } from "@/shared/lib/authTokens";
 import { getStorageItem, setStorageItem } from "@/shared/lib/storage";
+import type { ApiErrorPayload } from "@/shared/api/resolveApiError";
 
 interface ApiResponse<T> {
-	status: "200" | "201";
+	status: number | string;
 	message: string;
 	data: T;
 }
-interface Exceptions {
-	status: "401" | "500" | "404";
+
+interface Exceptions extends ApiErrorPayload {
+	status: number | string;
 	error: string;
-	data: null;
+	data: unknown;
+	errorKey?: string;
+	errorCode?: number;
 }
 
 interface RefreshTokenResponse {
@@ -60,8 +64,9 @@ api.interceptors.response.use(
 		const originalRequest = error.config;
 
 		if (
-			!error.request.responseURL.includes("login") &&
+			!error.request?.responseURL?.includes("login") &&
 			error.response?.status === 401 &&
+			originalRequest &&
 			!originalRequest._retry
 		) {
 			originalRequest._retry = true;
@@ -90,10 +95,8 @@ api.interceptors.response.use(
 			}
 		}
 
-		const message = error.data?.message || error.data?.error || null;
-
-		if (message) toast.error(message);
-
+		// Do not toast here — useCustomMutation (and callers) resolve via errorKey.
+		// Avoids double-toasting with mutation onError handlers.
 		return Promise.reject(error);
 	},
 );
