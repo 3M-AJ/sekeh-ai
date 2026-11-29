@@ -7,7 +7,10 @@ import {
 import type { ApiResponse } from "@/shared/api/client";
 import type { AxiosError } from "axios";
 import { useEffect, useRef } from "react";
-import { reportApiError } from "@/shared/api/resolveApiError";
+import {
+	extractApiErrorPayload,
+	reportApiError,
+} from "@/shared/api/resolveApiError";
 
 export type CustomQueryConfig<TData = unknown, TError = AxiosError> = Omit<
 	UseQueryOptions<ApiResponse<TData>, TError>,
@@ -19,6 +22,17 @@ export type CustomQueryConfig<TData = unknown, TError = AxiosError> = Omit<
 	/** Skip the shared API error toast (rare; prefer central handling). */
 	suppressErrorToast?: boolean;
 };
+
+function toastDedupeKey(error: unknown): string {
+	const axiosLike = error as { response?: { data?: unknown; status?: number } };
+	const payload = extractApiErrorPayload(axiosLike?.response?.data ?? error);
+	return [
+		payload?.errorKey ?? "",
+		String(payload?.errorCode ?? ""),
+		String(payload?.status ?? axiosLike?.response?.status ?? ""),
+		typeof payload?.error === "string" ? payload.error : "",
+	].join("|");
+}
 
 export function useCustomQuery<TData = unknown, TError = AxiosError>(
 	func: () => Promise<ApiResponse<TData>>,
@@ -34,7 +48,7 @@ export function useCustomQuery<TData = unknown, TError = AxiosError>(
 
 	const requestCountRef = useRef(0);
 	const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const lastToastedErrorRef = useRef<unknown>(null);
+	const lastToastedKeyRef = useRef<string | null>(null);
 
 	const deduplicatedQueryFn = async () => {
 		if (!deduplicate) {
@@ -71,11 +85,12 @@ export function useCustomQuery<TData = unknown, TError = AxiosError>(
 
 	useEffect(() => {
 		if (suppressErrorToast || !query.isError || !query.error) {
-			if (!query.isError) lastToastedErrorRef.current = null;
+			if (!query.isError) lastToastedKeyRef.current = null;
 			return;
 		}
-		if (lastToastedErrorRef.current === query.error) return;
-		lastToastedErrorRef.current = query.error;
+		const key = toastDedupeKey(query.error);
+		if (lastToastedKeyRef.current === key) return;
+		lastToastedKeyRef.current = key;
 		reportApiError(query.error);
 	}, [query.isError, query.error, suppressErrorToast]);
 

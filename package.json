@@ -4,7 +4,9 @@
 	"scripts": {
 		"dev": "concurrently -k -n backend,frontend -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
 		"dev:frontend": "npm --prefix frontend run dev",
-		"dev:backend": "node ./scripts/dev-backend.mjs"
+		"dev:backend": "node ./scripts/dev-backend.mjs",
+		"check:errors": "python scripts/check_error_catalog_sync.py",
+		"gen:errors": "python scripts/gen_errors_json.py"
 	},
 	"devDependencies": {
 		"baseline-browser-mapping": "^2.11.38",

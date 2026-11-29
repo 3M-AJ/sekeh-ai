@@ -89,6 +89,7 @@ export function useChatDraftControls({
 		{
 			queryKey: ["catalogJobs", catalogSearch],
 			enabled: showJobPicker,
+			suppressErrorToast: true,
 		},
 	);
 	const catalogJobs = catalogData?.data.jobs ?? [];
@@ -127,6 +128,7 @@ export function useChatDraftControls({
 			};
 		},
 		{
+			suppressErrorToast: true,
 			onSuccess: (result) => {
 				setPreviewContent((prev) => ({
 					...prev,

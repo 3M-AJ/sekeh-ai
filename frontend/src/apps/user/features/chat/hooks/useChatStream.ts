@@ -33,6 +33,7 @@ export interface SendMessageResult {
 	errorKey?: string;
 	errorCode?: number;
 	errorData?: Record<string, unknown>;
+	retryable?: boolean;
 }
 
 export interface UseChatStreamReturn {
@@ -75,7 +76,13 @@ interface ActiveRequest {
 
 type TerminalStreamEvent =
 	| { type: "done" }
-	| { type: "error"; message: string; errorKey?: string; errorCode?: number }
+	| {
+			type: "error";
+			message: string;
+			errorKey?: string;
+			errorCode?: number;
+			retryable?: boolean;
+	  }
 	| { type: "stopped" };
 
 const emptyMessageError = () => i18n.t("chat.emptyMessage");
@@ -246,6 +253,7 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 								message: resolved.message || getStreamEventErrorMessage(event.data),
 								errorKey: resolved.errorKey,
 								errorCode: resolved.errorCode,
+								retryable: resolved.retryable,
 							};
 						}
 
@@ -276,6 +284,7 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 						error: terminalEvent.message,
 						errorKey: terminalEvent.errorKey,
 						errorCode: terminalEvent.errorCode,
+						retryable: terminalEvent.retryable,
 					};
 				}
 
@@ -314,6 +323,7 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 						errorKey: errInfo.errorKey,
 						errorCode: errInfo.errorCode,
 						errorData: errInfo.data,
+						retryable: errInfo.retryable,
 					};
 				}
 
@@ -424,6 +434,7 @@ async function readStructuredResponseError(response: Response): Promise<{
 	errorKey?: string;
 	errorCode?: number;
 	data?: Record<string, unknown>;
+	retryable?: boolean;
 }> {
 	const fallbackMessage = i18n.t("chat.sendFailedWithStatus", {
 		status: response.status,
@@ -441,6 +452,7 @@ async function readStructuredResponseError(response: Response): Promise<{
 				errorKey: resolved.errorKey,
 				errorCode: resolved.errorCode,
 				data,
+				retryable: resolved.retryable,
 			};
 		} catch {
 			return {

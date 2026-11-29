@@ -13,17 +13,14 @@
 		"wrongCurrentPassword": "Current password is incorrect"
 	},
 	"validation": {
-		"usernameRequired": "Username is required",
-		"usernameLength": "Username length must be 3-32",
-		"usernameChars": "Username contains invalid characters",
-		"passwordRequired": "Password is required",
-		"passwordLength": "Password length must be 8-128",
+		"entryRequired": "{{entry}} is required",
+		"entryEmpty": "{{entry}} cannot be empty",
+		"entryTooLong": "{{entry}} exceeds {{max}} characters",
+		"entryTooShort": "{{entry}} must be at least {{min}} characters",
+		"entryLength": "{{entry}} length must be {{min}}-{{max}}",
+		"invalidEntry": "You have entered an invalid {{entry}}",
 		"passwordNeedsLetter": "Password must contain at least one letter",
 		"passwordNeedsDigit": "Password must contain at least one digit",
-		"emailTooLong": "Email is too long",
-		"emailFormat": "Invalid email format",
-		"phoneTooLong": "Phone number is too long",
-		"phoneFormat": "Invalid phone number format",
 		"invalidJson": "Malformed JSON request body",
 		"invalidMode": "Invalid chat mode",
 		"incompatibleFields": "Fields not allowed for this mode",
@@ -37,24 +34,13 @@
 		"sourceChatWrongMode": "source_search_chat_id must reference a job_search chat",
 		"jobNotInSourceChat": "job_id was not found in the source search chat results",
 		"draftVersionRequired": "draft_version integer is required",
-		"titleRequired": "Title is required",
-		"titleTooLong": "Title is too long (max 60 chars)",
 		"invalidContent": "Content must be a string",
-		"contentTooLong": "Content exceeds max length",
 		"invalidResumeTextType": "resume_text must be a string",
-		"resumeTextTooLong": "resume_text exceeds max length",
-		"contentRequired": "Content is required",
 		"invalidPagination": "page and per_page must be integers",
-		"jobUrlRequired": "job_url is required",
 		"jobUrlQueryRequired": "job_url query param is required",
 		"passwordsRequired": "Current and new password are required",
 		"requirementsType": "requirements must be list or object",
-		"fieldEmpty": "Field cannot be empty",
-		"noValidFields": "No valid fields provided",
-		"resumeTitleRequired": "Title is required",
-		"resumeContentRequired": "Content is required",
-		"resumeTitleEmpty": "Title cannot be empty",
-		"resumeContentEmpty": "Content cannot be empty"
+		"noValidFields": "No valid fields provided"
 	},
 	"chat": {
 		"idempotencyConflict": "Idempotency-Key was already used with a different request payload",
@@ -99,8 +85,7 @@
 		"embeddingInvalid": "Embedding vector invalid or dimension mismatch",
 		"emptySummary": "Empty search summary",
 		"infrastructureError": "Search infrastructure temporarily unavailable",
-		"failed": "Unexpected search failure",
-		"reservationExpired": "Coin reservation expired; no charge"
+		"failed": "Unexpected search failure"
 	},
 	"interview": {
 		"alreadyCompleted": "This mock interview is already completed. Create a new chat to practice again.",
@@ -111,10 +96,7 @@
 		"jobRequired": "A job posting is required to start the mock interview.",
 		"jobNotFound": "Selected job posting was not found",
 		"invalidManualJob": "manual_job must be an object with title and description",
-		"manualJobTitleRequired": "manual_job.title is required",
-		"manualJobTitleTooLong": "manual_job.title exceeds max length",
 		"manualJobDescInvalid": "manual_job.description must contain actual job responsibilities",
-		"manualJobDescTooLong": "manual_job.description exceeds max length",
 		"resumeInputConflict": "Cannot use both a selected saved resume and pasted resume_text simultaneously.",
 		"resumeNotFound": "Selected resume not found",
 		"invalidResumeText": "Provided resume_text is too short or invalid",
@@ -162,6 +144,21 @@
 	},
 	"generic": {
 		"landingFailed": "Failed to fetch landing data",
-		"unknown": "An unexpected error occurred"
+		"unknown": "An unexpected error occurred",
+		"network": "Network error. Check your connection and try again"
+	},
+	"entries": {
+		"username": "username",
+		"password": "password",
+		"email": "email",
+		"phone": "phone number",
+		"title": "title",
+		"content": "content",
+		"jobUrl": "job URL",
+		"jobTitle": "job title",
+		"companyName": "company name",
+		"resumeText": "resume text",
+		"manualJobTitle": "job title",
+		"manualJobDescription": "job description"
 	}
 }

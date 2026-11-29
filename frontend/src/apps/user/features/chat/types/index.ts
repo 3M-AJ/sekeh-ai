@@ -91,8 +91,6 @@ export interface DraftBilling {
 	configured?: boolean;
 	errorKey?: string;
 	errorCode?: number;
-	/** @deprecated prefer errorKey */
-	error_code?: string;
 	message?: string;
 }
 
@@ -183,6 +181,7 @@ export interface MessagesReturn {
 	latest_operation?: {
 		operation_id: number;
 		status: string;
+		/** Catalog errorKey (dotted), e.g. billing.insufficientCoins */
 		error_code?: string | null;
 		error_message?: string | null;
 	} | null;

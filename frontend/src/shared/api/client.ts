@@ -13,11 +13,12 @@ interface ApiResponse<T> {
 }
 
 interface Exceptions extends ApiErrorPayload {
-	status: number | string;
-	error: string;
-	data: unknown;
+	status?: number | string;
+	error?: string;
+	data?: unknown;
 	errorKey?: string;
 	errorCode?: number;
+	params?: Record<string, unknown> | null;
 }
 
 interface RefreshTokenResponse {

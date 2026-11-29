@@ -33,6 +33,7 @@ export function useChatMessages(chatId?: string) {
 		{
 			queryKey: ["chatMessages", chatId],
 			enabled: isChatReady,
+			suppressErrorToast: true,
 		},
 	);
 	const chat = data?.data.chat ?? null;

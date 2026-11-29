@@ -8,8 +8,9 @@ export type ApiErrorPayload = {
 	message?: string;
 	errorKey?: string;
 	errorCode?: number | string;
-	code?: string;
 	data?: unknown;
+	params?: Record<string, unknown> | null;
+	retryable?: boolean;
 };
 
 export type ResolvedApiError = {
@@ -17,7 +18,24 @@ export type ResolvedApiError = {
 	errorKey?: string;
 	errorCode?: number;
 	data?: unknown;
+	params?: Record<string, unknown>;
 	status?: number;
+	retryable?: boolean;
+};
+
+const ENTRY_LABEL_KEYS: Record<string, string> = {
+	username: "errors:entries.username",
+	password: "errors:entries.password",
+	email: "errors:entries.email",
+	phone: "errors:entries.phone",
+	title: "errors:entries.title",
+	content: "errors:entries.content",
+	job_url: "errors:entries.jobUrl",
+	job_title: "errors:entries.jobTitle",
+	company_name: "errors:entries.companyName",
+	resume_text: "errors:entries.resumeText",
+	manual_job_title: "errors:entries.manualJobTitle",
+	manual_job_description: "errors:entries.manualJobDescription",
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -29,9 +47,24 @@ export function extractApiErrorPayload(value: unknown): ApiErrorPayload | null {
 	return value as ApiErrorPayload;
 }
 
+function localizeParams(
+	params?: Record<string, unknown> | null,
+): Record<string, unknown> {
+	if (!params) return {};
+	const next = { ...params };
+	if (typeof next.entry === "string") {
+		const labelKey = ENTRY_LABEL_KEYS[next.entry];
+		if (labelKey) {
+			const label = i18n.t(labelKey, { defaultValue: next.entry });
+			next.entry = label;
+		}
+	}
+	return next;
+}
+
 /**
  * Resolve a backend error payload into a localized user-facing message.
- * Prefers errorKey → errors:{key}, then English fallback fields, then unknown.
+ * Prefers errorKey → errors:{key} with params, then English fallback, then unknown.
  */
 export function resolveApiError(payload: unknown): ResolvedApiError {
 	const data = extractApiErrorPayload(payload);
@@ -40,11 +73,17 @@ export function resolveApiError(payload: unknown): ResolvedApiError {
 			? data.errorKey.trim()
 			: undefined;
 
+	const rawParams = isRecord(data?.params) ? data.params : undefined;
+	const params = localizeParams(rawParams);
+
 	let message: string | undefined;
 
 	if (errorKey) {
 		const i18nKey = `errors:${errorKey}`;
-		const translated = i18n.t(i18nKey, { defaultValue: "" });
+		const translated = i18n.t(i18nKey, {
+			...params,
+			defaultValue: "",
+		});
 		if (translated && translated !== i18nKey && translated !== errorKey) {
 			message = translated;
 		}
@@ -63,7 +102,7 @@ export function resolveApiError(payload: unknown): ResolvedApiError {
 		message = i18n.t("toasts:common.error.unknown");
 	}
 
-	const rawCode = data?.errorCode ?? data?.code;
+	const rawCode = data?.errorCode;
 	const errorCode =
 		typeof rawCode === "number"
 			? rawCode
@@ -83,6 +122,7 @@ export function resolveApiError(payload: unknown): ResolvedApiError {
 			errorKey,
 			errorCode,
 			status,
+			params,
 			message,
 		});
 	}
@@ -92,7 +132,9 @@ export function resolveApiError(payload: unknown): ResolvedApiError {
 		errorKey,
 		errorCode,
 		data: data?.data,
+		params: rawParams,
 		status,
+		retryable: typeof data?.retryable === "boolean" ? data.retryable : undefined,
 	};
 }
 
@@ -100,6 +142,17 @@ function isCancelledDedupeError(error: unknown): boolean {
 	return (
 		error instanceof Error &&
 		error.message === "Request cancelled due to duplicate"
+	);
+}
+
+function isAxiosNetworkError(error: unknown): boolean {
+	const axiosError = error as AxiosError | undefined;
+	return Boolean(
+		axiosError &&
+			typeof axiosError === "object" &&
+			"isAxiosError" in axiosError &&
+			axiosError.isAxiosError &&
+			!axiosError.response,
 	);
 }
 
@@ -114,6 +167,33 @@ export function reportApiError(error: unknown): ResolvedApiError {
 			errorKey: undefined,
 			errorCode: undefined,
 		};
+	}
+
+	if (isAxiosNetworkError(error)) {
+		const resolved = resolveApiError({
+			errorKey: "generic.network",
+			errorCode: 9002,
+		});
+		toast.error(resolved.message);
+		return resolved;
+	}
+
+	if (error instanceof Error) {
+		const withMeta = error as Error & {
+			errorKey?: string;
+			errorCode?: number;
+			params?: Record<string, unknown>;
+		};
+		if (withMeta.errorKey) {
+			const resolved = resolveApiError({
+				errorKey: withMeta.errorKey,
+				errorCode: withMeta.errorCode,
+				error: withMeta.message,
+				params: withMeta.params,
+			});
+			toast.error(resolved.message);
+			return resolved;
+		}
 	}
 
 	const axiosError = error as AxiosError<ApiErrorPayload> | undefined;

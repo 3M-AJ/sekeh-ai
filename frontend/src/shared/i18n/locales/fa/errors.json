@@ -13,17 +13,14 @@
 		"wrongCurrentPassword": "رمز عبور فعلی اشتباه است"
 	},
 	"validation": {
-		"usernameRequired": "نام کاربری الزامی است",
-		"usernameLength": "طول نام کاربری باید بین ۳ تا ۳۲ کاراکتر باشد",
-		"usernameChars": "نام کاربری شامل کاراکترهای غیرمجاز است",
-		"passwordRequired": "رمز عبور الزامی است",
-		"passwordLength": "طول رمز عبور باید بین ۸ تا ۱۲۸ کاراکتر باشد",
+		"entryRequired": "{{entry}} الزامی است",
+		"entryEmpty": "{{entry}} نمی‌تواند خالی باشد",
+		"entryTooLong": "{{entry}} از {{max}} کاراکتر بیشتر است",
+		"entryTooShort": "{{entry}} باید حداقل {{min}} کاراکتر باشد",
+		"entryLength": "طول {{entry}} باید بین {{min}} تا {{max}} باشد",
+		"invalidEntry": "{{entry}} وارد شده نامعتبر است",
 		"passwordNeedsLetter": "رمز عبور باید حداقل یک حرف داشته باشد",
 		"passwordNeedsDigit": "رمز عبور باید حداقل یک رقم داشته باشد",
-		"emailTooLong": "ایمیل بیش از حد طولانی است",
-		"emailFormat": "فرمت ایمیل نامعتبر است",
-		"phoneTooLong": "شماره تلفن بیش از حد طولانی است",
-		"phoneFormat": "فرمت شماره تلفن نامعتبر است",
 		"invalidJson": "بدنه درخواست JSON نامعتبر است",
 		"invalidMode": "حالت چت نامعتبر است",
 		"incompatibleFields": "این فیلدها برای این حالت مجاز نیستند",
@@ -37,24 +34,13 @@
 		"sourceChatWrongMode": "چت منبع باید از نوع جستجوی شغل باشد",
 		"jobNotInSourceChat": "این آگهی در نتایج چت منبع یافت نشد",
 		"draftVersionRequired": "نسخه پیش‌نویس الزامی است",
-		"titleRequired": "عنوان الزامی است",
-		"titleTooLong": "عنوان بیش از حد طولانی است (حداکثر ۶۰ کاراکتر)",
 		"invalidContent": "محتوا باید رشته باشد",
-		"contentTooLong": "محتوا از حداکثر طول مجاز بیشتر است",
 		"invalidResumeTextType": "متن رزومه باید رشته باشد",
-		"resumeTextTooLong": "متن رزومه از حداکثر طول مجاز بیشتر است",
-		"contentRequired": "محتوا الزامی است",
 		"invalidPagination": "page و per_page باید عدد صحیح باشند",
-		"jobUrlRequired": "آدرس آگهی الزامی است",
 		"jobUrlQueryRequired": "پارامتر job_url الزامی است",
 		"passwordsRequired": "رمز عبور فعلی و جدید الزامی است",
 		"requirementsType": "نیازمندی‌ها باید لیست یا آبجکت باشند",
-		"fieldEmpty": "فیلد نمی‌تواند خالی باشد",
-		"noValidFields": "هیچ فیلد معتبری ارسال نشده است",
-		"resumeTitleRequired": "عنوان رزومه الزامی است",
-		"resumeContentRequired": "محتوای رزومه الزامی است",
-		"resumeTitleEmpty": "عنوان نمی‌تواند خالی باشد",
-		"resumeContentEmpty": "محتوا نمی‌تواند خالی باشد"
+		"noValidFields": "هیچ فیلد معتبری ارسال نشده است"
 	},
 	"chat": {
 		"idempotencyConflict": "این Idempotency-Key قبلاً با درخواست دیگری استفاده شده است",
@@ -99,8 +85,7 @@
 		"embeddingInvalid": "بردار embedding نامعتبر است",
 		"emptySummary": "خلاصه جستجو خالی است",
 		"infrastructureError": "زیرساخت جستجو موقتاً در دسترس نیست",
-		"failed": "خطای غیرمنتظره در جستجو",
-		"reservationExpired": "رزرو سکه منقضی شد؛ هزینه‌ای کسر نشد"
+		"failed": "خطای غیرمنتظره در جستجو"
 	},
 	"interview": {
 		"alreadyCompleted": "این مصاحبه تمرینی قبلاً تکمیل شده است. برای تمرین دوباره چت تازه‌ای بسازید",
@@ -111,10 +96,7 @@
 		"jobRequired": "برای شروع مصاحبه تمرینی، آگهی شغلی الزامی است",
 		"jobNotFound": "آگهی انتخاب‌شده یافت نشد",
 		"invalidManualJob": "آگهی دستی باید شامل عنوان و توضیحات باشد",
-		"manualJobTitleRequired": "عنوان آگهی دستی الزامی است",
-		"manualJobTitleTooLong": "عنوان آگهی دستی بیش از حد طولانی است",
 		"manualJobDescInvalid": "توضیحات آگهی باید شامل مسئولیت‌های واقعی شغل باشد",
-		"manualJobDescTooLong": "توضیحات آگهی دستی بیش از حد طولانی است",
 		"resumeInputConflict": "نمی‌توان همزمان رزومه ذخیره‌شده و متن رزومه را استفاده کرد",
 		"resumeNotFound": "رزومه انتخاب‌شده یافت نشد",
 		"invalidResumeText": "متن رزومه کوتاه یا نامعتبر است",
@@ -162,6 +144,21 @@
 	},
 	"generic": {
 		"landingFailed": "دریافت اطلاعات صفحه اصلی ناموفق بود",
-		"unknown": "خطای غیرمنتظره‌ای رخ داد"
+		"unknown": "خطای غیرمنتظره‌ای رخ داد",
+		"network": "خطای شبکه. اتصال خود را بررسی کنید و دوباره تلاش کنید"
+	},
+	"entries": {
+		"username": "نام کاربری",
+		"password": "رمز عبور",
+		"email": "ایمیل",
+		"phone": "شماره تلفن",
+		"title": "عنوان",
+		"content": "محتوا",
+		"jobUrl": "آدرس آگهی",
+		"jobTitle": "عنوان شغلی",
+		"companyName": "نام شرکت",
+		"resumeText": "متن رزومه",
+		"manualJobTitle": "عنوان آگهی",
+		"manualJobDescription": "توضیحات آگهی"
 	}
 }

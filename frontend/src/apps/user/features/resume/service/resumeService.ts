@@ -1,4 +1,5 @@
 import { api, type ApiResponse } from "@/shared/api/client";
+import { resolveApiError } from "@/shared/api/resolveApiError";
 import { getStorageItem } from "@/shared/lib/storage";
 import type {
 	ResumeFormObject,
@@ -49,7 +50,25 @@ const resumeAPI = {
 		});
 
 		if (!response.ok) {
-			throw new Error(`Failed to download resume (${response.status})`);
+			let payload: unknown = null;
+			try {
+				payload = await response.json();
+			} catch {
+				payload = null;
+			}
+			const resolved = resolveApiError(
+				payload ?? {
+					errorKey: "generic.unknown",
+					error: `Failed to download resume (${response.status})`,
+				},
+			);
+			const err = new Error(resolved.message) as Error & {
+				errorKey?: string;
+				errorCode?: number;
+			};
+			err.errorKey = resolved.errorKey;
+			err.errorCode = resolved.errorCode;
+			throw err;
 		}
 
 		const blob = await response.blob();

@@ -45,6 +45,7 @@ export default function EditJobDialog({ job }: EditJobDialogProps) {
 	const { data: fullJob } = useCustomQuery(() => jobsAPI.job(job.job_id), {
 		queryKey: ["adminJob", job.job_id],
 		enabled: shouldLoad,
+		suppressErrorToast: true,
 	});
 
 	useEffect(() => {
