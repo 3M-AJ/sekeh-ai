@@ -18,7 +18,8 @@
 	"resume": {
 		"success": {
 			"created": "New resume saved successfully.",
-			"updated": "Resume updated successfully."
+			"updated": "Resume updated successfully.",
+			"deleted": "Resume deleted successfully."
 		},
 		"error": {}
 	},
