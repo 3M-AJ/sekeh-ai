@@ -145,10 +145,15 @@ def build_draft_payload(chat: Chat, user_id: int) -> dict | None:
         try:
             draft["billing"] = get_job_search_billing_info()
         except BillingConfigError as exc:
+            from chat_api.errors import get_error
+
+            error_key = getattr(exc, "error_key", "billing.notConfigured")
+            entry = get_error(error_key)
             draft["billing"] = {
                 "enabled": None,
                 "configured": False,
-                "error_code": exc.code,
+                "errorKey": error_key,
+                "errorCode": entry.code,
                 "message": str(exc),
             }
 

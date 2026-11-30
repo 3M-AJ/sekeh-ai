@@ -10,6 +10,24 @@ from .draft_service import get_or_create_context
 from .qom_llm import qom_chat
 
 
+class ResumeInfoIncompleteError(ValueError):
+    """Not enough information to save a resume (legacy message: RESUME_INFO_INCOMPLETE)."""
+
+    error_key = "resume.infoIncomplete"
+
+    def __init__(self, message: str = "RESUME_INFO_INCOMPLETE"):
+        super().__init__(message)
+
+
+class ResumeInvalidOutputError(RuntimeError):
+    """LLM returned unusable output (legacy message: RESUME_BUILDER_INVALID_OUTPUT)."""
+
+    error_key = "resume.invalidLlmOutput"
+
+    def __init__(self, message: str = "RESUME_BUILDER_INVALID_OUTPUT"):
+        super().__init__(message)
+
+
 RESUME_BUILDER_SYSTEM_PROMPT = """
 شما دستیار حرفه‌ای رزومه‌سازی به زبان فارسی هستید.
 قوانین بسیار مهم:
@@ -192,12 +210,12 @@ def handle_resume_builder_turn(
 
         merged = _merge_resume_data(current_data, edited_resume_data)
         if not _has_minimum_resume_info(merged):
-            raise ValueError("RESUME_INFO_INCOMPLETE")
+            raise ResumeInfoIncompleteError()
 
         title = (merged.get("title") or f"رزومه {merged.get('target_role')}").strip()[:120]
         rendered_content = render_resume_text(merged)
         if not rendered_content:
-            raise ValueError("RESUME_INFO_INCOMPLETE")
+            raise ResumeInfoIncompleteError()
 
         user_msg = Message(
             chat_id=chat.chat_id,
@@ -328,7 +346,7 @@ def handle_resume_builder_turn(
         parsed = _parse_json_response(raw_retry)
 
     if not parsed:
-        raise RuntimeError("RESUME_BUILDER_INVALID_OUTPUT")
+        raise ResumeInvalidOutputError()
 
     merged_data = _merge_resume_data(current_data, parsed.get("resume_data"))
     llm_status = (parsed.get("status") or "collecting").strip()

@@ -89,6 +89,7 @@ export function useChatDraftControls({
 		{
 			queryKey: ["catalogJobs", catalogSearch],
 			enabled: showJobPicker,
+			suppressErrorToast: true,
 		},
 	);
 	const catalogJobs = catalogData?.data.jobs ?? [];
@@ -127,6 +128,7 @@ export function useChatDraftControls({
 			};
 		},
 		{
+			suppressErrorToast: true,
 			onSuccess: (result) => {
 				setPreviewContent((prev) => ({
 					...prev,
@@ -172,12 +174,17 @@ export function useChatDraftControls({
 		});
 
 		if (!result.success) {
-			if (result.errorCode === "PRICE_CHANGED" && result.errorData?.billing) {
+			if (
+				result.errorKey === "billing.priceChanged" &&
+				result.errorData?.billing
+			) {
 				setUpdatedBilling(result.errorData.billing as DraftBilling);
 			}
 			if (
-				result.errorCode === "DRAFT_VERSION_CONFLICT" ||
-				result.errorCode === "STALE_QUESTION"
+				result.errorKey === "jobsearch.draftVersionConflict" ||
+				result.errorKey === "interview.draftVersionConflict" ||
+				result.errorKey === "chat.draftVersionConflict" ||
+				result.errorKey === "interview.staleQuestion"
 			) {
 				await refetchMessages();
 			}

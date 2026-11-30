@@ -6,7 +6,11 @@ import {
 } from "@tanstack/react-query";
 import type { ApiResponse } from "@/shared/api/client";
 import type { AxiosError } from "axios";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import {
+	extractApiErrorPayload,
+	reportApiError,
+} from "@/shared/api/resolveApiError";
 
 export type CustomQueryConfig<TData = unknown, TError = AxiosError> = Omit<
 	UseQueryOptions<ApiResponse<TData>, TError>,
@@ -15,7 +19,20 @@ export type CustomQueryConfig<TData = unknown, TError = AxiosError> = Omit<
 	queryKey: QueryKey;
 	deduplicate?: boolean;
 	debounceTime?: number;
+	/** Skip the shared API error toast (rare; prefer central handling). */
+	suppressErrorToast?: boolean;
 };
+
+function toastDedupeKey(error: unknown): string {
+	const axiosLike = error as { response?: { data?: unknown; status?: number } };
+	const payload = extractApiErrorPayload(axiosLike?.response?.data ?? error);
+	return [
+		payload?.errorKey ?? "",
+		String(payload?.errorCode ?? ""),
+		String(payload?.status ?? axiosLike?.response?.status ?? ""),
+		typeof payload?.error === "string" ? payload.error : "",
+	].join("|");
+}
 
 export function useCustomQuery<TData = unknown, TError = AxiosError>(
 	func: () => Promise<ApiResponse<TData>>,
@@ -25,11 +42,13 @@ export function useCustomQuery<TData = unknown, TError = AxiosError>(
 		queryKey,
 		deduplicate = true,
 		debounceTime = 300,
+		suppressErrorToast = false,
 		...options
 	} = config;
 
 	const requestCountRef = useRef(0);
 	const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const lastToastedKeyRef = useRef<string | null>(null);
 
 	const deduplicatedQueryFn = async () => {
 		if (!deduplicate) {
@@ -54,7 +73,7 @@ export function useCustomQuery<TData = unknown, TError = AxiosError>(
 		return func();
 	};
 
-	return useQuery<ApiResponse<TData>, TError>({
+	const query = useQuery<ApiResponse<TData>, TError>({
 		queryKey,
 		queryFn: deduplicatedQueryFn,
 		...options,
@@ -63,4 +82,17 @@ export function useCustomQuery<TData = unknown, TError = AxiosError>(
 		staleTime: options.staleTime ?? 1000 * 10,
 		refetchOnMount: options.refetchOnMount ?? true,
 	});
+
+	useEffect(() => {
+		if (suppressErrorToast || !query.isError || !query.error) {
+			if (!query.isError) lastToastedKeyRef.current = null;
+			return;
+		}
+		const key = toastDedupeKey(query.error);
+		if (lastToastedKeyRef.current === key) return;
+		lastToastedKeyRef.current = key;
+		reportApiError(query.error);
+	}, [query.isError, query.error, suppressErrorToast]);
+
+	return query;
 }

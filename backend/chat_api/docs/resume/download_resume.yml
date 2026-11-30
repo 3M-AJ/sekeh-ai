@@ -20,5 +20,47 @@ responses:
     description: PDF file attachment
   401:
     description: Missing or invalid JWT token
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 401
+        error:
+          type: string
+          example: "missing token: ..."
+        errorKey:
+          type: string
+          example: auth.missingToken
+        errorCode:
+          type: integer
+          example: 1001
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   404:
     description: Resume not found or owned by another user
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 404
+        error:
+          type: string
+          example: "Resume not found"
+        errorKey:
+          type: string
+          example: resume.notFound
+        errorCode:
+          type: integer
+          example: 4001
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true

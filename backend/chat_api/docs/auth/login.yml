@@ -46,5 +46,47 @@ responses:
               example: Bearer
   400:
     description: Username and password are required
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 400
+        error:
+          type: string
+          example: "Username and password are required"
+        errorKey:
+          type: string
+          example: auth.credentialsRequired
+        errorCode:
+          type: integer
+          example: 1006
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   401:
     description: Invalid credentials
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 401
+        error:
+          type: string
+          example: "Invalid username or password"
+        errorKey:
+          type: string
+          example: auth.wrongUserInfo
+        errorCode:
+          type: integer
+          example: 1007
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true

@@ -9,9 +9,11 @@ export const adminI18nResources: LocaleResources = {
 	fa: {
 		common: faCommon,
 		toasts: faToasts,
+		errors: {},
 	},
 	en: {
 		common: enCommon,
 		toasts: enToasts,
+		errors: {},
 	},
 };

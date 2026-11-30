@@ -13,6 +13,7 @@ export function useLandingPage() {
 	const navigate = useNavigate();
 	const { data } = useCustomQuery(landingAPI.getLanding, {
 		queryKey: ["landing-data"],
+		suppressErrorToast: true,
 	});
 
 	const landingContent = data?.data;

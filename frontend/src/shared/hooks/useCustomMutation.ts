@@ -9,10 +9,7 @@ import type { AxiosError } from "axios";
 
 // Types
 import type { Exceptions } from "@/shared/api/client";
-
-// Utils
-import { toast } from "@/shared/lib/toast";
-import i18n from "@/shared/i18n";
+import { reportApiError } from "@/shared/api/resolveApiError";
 
 export type CustomMutationConfig<
 	TData = unknown,
@@ -21,6 +18,8 @@ export type CustomMutationConfig<
 	TContext = unknown,
 > = UseMutationOptions<TData, TError, TVariables, TContext> & {
 	invalidateKeys?: QueryKey | QueryKey[];
+	/** Skip the shared API error toast (rare; prefer central handling). */
+	suppressErrorToast?: boolean;
 };
 
 export function useCustomMutation<
@@ -33,7 +32,7 @@ export function useCustomMutation<
 	config?: CustomMutationConfig<TData, TError, TVariables, TContext>,
 ): UseMutationResult<TData, TError, TVariables, TContext> {
 	const queryClient = useQueryClient();
-	const { invalidateKeys, ...options } = config ?? {};
+	const { invalidateKeys, suppressErrorToast, ...options } = config ?? {};
 
 	return useMutation<TData, TError, TVariables, TContext>({
 		mutationFn,
@@ -54,11 +53,9 @@ export function useCustomMutation<
 		},
 		onError: (data, variables, onMutateResult, context) => {
 			options?.onError?.(data, variables, onMutateResult, context);
-
-			const error = data as AxiosError<Exceptions>;
-			toast.error(
-				error.response?.data.error ?? i18n.t("toasts:common.error.unknown"),
-			);
+			if (!suppressErrorToast) {
+				reportApiError(data);
+			}
 		},
 	});
 }

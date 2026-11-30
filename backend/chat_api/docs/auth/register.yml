@@ -48,11 +48,22 @@ responses:
       properties:
         status:
           type: integer
+          example: 400
         error:
           type: string
-          example: username is invalid
-        data:
+          example: "You have entered an invalid username"
+        errorKey:
+          type: string
+          example: validation.invalidEntry
+        errorCode:
+          type: integer
+          example: 2006
+        params:
           type: object
+          additionalProperties: true
+          nullable: true
+          example: {"entry": "username"}
+        data:
           nullable: true
   409:
     description: Username already exists
@@ -61,9 +72,19 @@ responses:
       properties:
         status:
           type: integer
+          example: 409
         error:
           type: string
-          example: username already exists
-        data:
+          example: "Username already exists"
+        errorKey:
+          type: string
+          example: auth.usernameExists
+        errorCode:
+          type: integer
+          example: 1005
+        params:
           type: object
+          additionalProperties: true
+          nullable: true
+        data:
           nullable: true

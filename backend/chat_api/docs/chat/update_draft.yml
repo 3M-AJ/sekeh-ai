@@ -35,10 +35,94 @@ responses:
   200:
     description: Draft updated successfully with incremented draft_version
   400:
-    description: Invalid payload or incompatible field for mode
+    description: Invalid payload or incompatible field for mode (e.g. `validation.draftVersionRequired`, `chat.modeNotDraftable`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 400
+        error:
+          type: string
+          example: "draft_version integer is required"
+        errorKey:
+          type: string
+          example: validation.draftVersionRequired
+        errorCode:
+          type: integer
+          example: 2113
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   401:
     description: Missing or invalid JWT token
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 401
+        error:
+          type: string
+          example: "missing token: ..."
+        errorKey:
+          type: string
+          example: auth.missingToken
+        errorCode:
+          type: integer
+          example: 1001
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   404:
-    description: Chat, resume, or job not found
+    description: Chat, resume, or job not found (`chat.notFound`, `chat.resumeNotFound`, `chat.jobNotFound`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 404
+        error:
+          type: string
+          example: "Chat not found"
+        errorKey:
+          type: string
+          example: chat.notFound
+        errorCode:
+          type: integer
+          example: 3007
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   409:
-    description: Stale draft_version or chat already started
+    description: Stale draft_version (`chat.draftVersionConflict`) or chat already started (`chat.alreadyStarted`)
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 409
+        error:
+          type: string
+          example: "Draft has changed in another tab; please reload the draft"
+        errorKey:
+          type: string
+          example: chat.draftVersionConflict
+        errorCode:
+          type: integer
+          example: 3011
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true

@@ -123,9 +123,6 @@ export function useChatComposer({
 				setError("");
 				requestAnimationFrame(focusTextarea);
 			},
-			onError: () => {
-				setError(i18n.t("chat.resumeUnavailable"));
-			},
 		},
 	);
 

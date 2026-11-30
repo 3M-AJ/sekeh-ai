@@ -12,6 +12,7 @@ export function useProfilePage() {
 
 	const { data, refetch, isPending } = useCustomQuery(profileAPI.getProfile, {
 		queryKey: ["prfoileInfo"],
+		suppressErrorToast: true,
 	});
 
 	useEffect(() => {

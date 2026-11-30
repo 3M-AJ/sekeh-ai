@@ -38,6 +38,7 @@ export function useResumePage() {
 
 	const { data, isLoading } = useCustomQuery(resumeAPI.getResumes, {
 		queryKey: ["resumes"],
+		suppressErrorToast: true,
 	});
 	const resumes = (data?.data ?? []) as ResumeItem[];
 	const { data: singleResume, isLoading: isSinglePending } = useCustomQuery(
@@ -45,6 +46,7 @@ export function useResumePage() {
 		{
 			queryKey: ["single.resume", editingId],
 			enabled: !!editingId,
+			suppressErrorToast: true,
 		},
 	);
 

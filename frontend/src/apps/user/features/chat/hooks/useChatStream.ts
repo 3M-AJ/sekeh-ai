@@ -14,6 +14,7 @@ import { extractSseEvents, parseSseEvent } from "@/apps/user/features/chat/hooks
 import { createIdempotencyKey } from "@/apps/user/features/chat/service/chatService";
 import { getStorageItem } from "@/shared/lib/storage";
 import i18n from "@/shared/i18n";
+import { resolveApiError } from "@/shared/api/resolveApiError";
 
 export type ChatStreamStatus =
 	| "idle"
@@ -29,8 +30,10 @@ export interface SendMessageResult {
 	accepted: boolean;
 	stopped: boolean;
 	error?: string;
-	errorCode?: string;
+	errorKey?: string;
+	errorCode?: number;
 	errorData?: Record<string, unknown>;
+	retryable?: boolean;
 }
 
 export interface UseChatStreamReturn {
@@ -73,7 +76,13 @@ interface ActiveRequest {
 
 type TerminalStreamEvent =
 	| { type: "done" }
-	| { type: "error"; message: string; code?: string }
+	| {
+			type: "error";
+			message: string;
+			errorKey?: string;
+			errorCode?: number;
+			retryable?: boolean;
+	  }
 	| { type: "stopped" };
 
 const emptyMessageError = () => i18n.t("chat.emptyMessage");
@@ -238,12 +247,14 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 							return { type: "done" };
 
 						case "error": {
-							const message = getStreamEventErrorMessage(event.data);
-							const code =
-								isRecord(event.data) && typeof event.data.code === "string"
-									? event.data.code
-									: undefined;
-							return { type: "error", message, code };
+							const resolved = resolveApiError(event.data);
+							return {
+								type: "error",
+								message: resolved.message || getStreamEventErrorMessage(event.data),
+								errorKey: resolved.errorKey,
+								errorCode: resolved.errorCode,
+								retryable: resolved.retryable,
+							};
 						}
 
 						default:
@@ -271,7 +282,9 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 						accepted: request.accepted,
 						stopped: false,
 						error: terminalEvent.message,
-						errorCode: terminalEvent.code,
+						errorKey: terminalEvent.errorKey,
+						errorCode: terminalEvent.errorCode,
+						retryable: terminalEvent.retryable,
 					};
 				}
 
@@ -307,8 +320,10 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 						accepted: false,
 						stopped: false,
 						error: errInfo.message,
-						errorCode: errInfo.code,
+						errorKey: errInfo.errorKey,
+						errorCode: errInfo.errorCode,
 						errorData: errInfo.data,
+						retryable: errInfo.retryable,
 					};
 				}
 
@@ -416,8 +431,10 @@ function createRequestHeaders(idempotencyKey?: string): HeadersInit {
 
 async function readStructuredResponseError(response: Response): Promise<{
 	message: string;
-	code?: string;
+	errorKey?: string;
+	errorCode?: number;
 	data?: Record<string, unknown>;
+	retryable?: boolean;
 }> {
 	const fallbackMessage = i18n.t("chat.sendFailedWithStatus", {
 		status: response.status,
@@ -427,16 +444,16 @@ async function readStructuredResponseError(response: Response): Promise<{
 		if (!responseText) return { message: fallbackMessage };
 		try {
 			const payload = JSON.parse(responseText) as unknown;
-			const message = getErrorMessageFromUnknown(payload) ?? fallbackMessage;
-			const code =
-				isRecord(payload) && typeof payload.code === "string"
-					? payload.code
-					: undefined;
+			const resolved = resolveApiError(payload);
 			const data =
-				isRecord(payload) && isRecord(payload.data)
-					? payload.data
-					: undefined;
-			return { message, code, data };
+				isRecord(resolved.data) ? resolved.data : undefined;
+			return {
+				message: resolved.message || getErrorMessageFromUnknown(payload) || fallbackMessage,
+				errorKey: resolved.errorKey,
+				errorCode: resolved.errorCode,
+				data,
+				retryable: resolved.retryable,
+			};
 		} catch {
 			return {
 				message: responseText.length <= 300 ? responseText : fallbackMessage,

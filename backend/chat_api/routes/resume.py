@@ -7,6 +7,7 @@ from chat_api.models.resume import Resume
 from chat_api.service.pdf_service import generate_resume_pdf
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
+from chat_api.utils.response_utils import api_error_from_key
 resume_bp = Blueprint("resume", __name__)
 
 
@@ -27,10 +28,10 @@ def create_resume():
     content = (data.get("content") or "").strip()
 
     if not title:
-        return jsonify({"error": "title is required"}), 400
+        return api_error_from_key("validation.entryRequired", params={"entry": "title"})
 
     if not content:
-        return jsonify({"error": "content is required"}), 400
+        return api_error_from_key("validation.entryRequired", params={"entry": "content"})
 
     resume = Resume(user_id=user_id, title=title, content=content)
 
@@ -96,7 +97,7 @@ def get_resume(resume_id):
     resume = Resume.query.filter_by(id=resume_id, user_id=user_id).first()
 
     if not resume:
-        return jsonify({"error": "resume not found"}), 404
+        return api_error_from_key("resume.notFound")
 
     return jsonify({
         "data": {
@@ -125,18 +126,18 @@ def update_resume(resume_id):
     resume = Resume.query.filter_by(id=resume_id, user_id=user_id).first()
 
     if not resume:
-        return jsonify({"error": "resume not found"}), 404
+        return api_error_from_key("resume.notFound")
 
     if "title" in data:
         title = (data.get("title") or "").strip()
         if not title:
-            return jsonify({"error": "title cannot be empty"}), 400
+            return api_error_from_key("validation.entryEmpty", params={"entry": "title"})
         resume.title = title
 
     if "content" in data:
         content = (data.get("content") or "").strip()
         if not content:
-            return jsonify({"error": "content cannot be empty"}), 400
+            return api_error_from_key("validation.entryEmpty", params={"entry": "content"})
         resume.content = content
 
     db.session.commit()
@@ -168,7 +169,7 @@ def delete_resume(resume_id):
     resume = Resume.query.filter_by(id=resume_id, user_id=user_id).first()
 
     if not resume:
-        return jsonify({"error": "resume not found"}), 404
+        return api_error_from_key("resume.notFound")
 
     db.session.delete(resume)
     db.session.commit()
@@ -191,7 +192,7 @@ def import_resume_content(resume_id):
     resume = Resume.query.filter_by(id=resume_id, user_id=user_id).first()
 
     if not resume:
-        return jsonify({"error": "resume not found"}), 404
+        return api_error_from_key("resume.notFound")
 
     return jsonify({"data": {"content": resume.content}}), 200
 
@@ -207,7 +208,7 @@ def download_resume(resume_id):
 
     resume = Resume.query.filter_by(id=resume_id, user_id=user_id).first()
     if not resume:
-        return jsonify({"error": "resume not found"}), 404
+        return api_error_from_key("resume.notFound")
 
     pdf_bytes = generate_resume_pdf(resume.title, resume.content)
     ascii_name = f"resume-{resume.id}.pdf"

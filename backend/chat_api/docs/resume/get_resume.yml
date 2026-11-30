@@ -41,8 +41,23 @@ responses:
     schema:
       type: object
       properties:
+        status:
+          type: integer
+          example: 404
         error:
           type: string
-          example: "resume not found"
+          example: "Resume not found"
+        errorKey:
+          type: string
+          example: resume.notFound
+        errorCode:
+          type: integer
+          example: 4001
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
   401:
     description: Missing or invalid JWT token

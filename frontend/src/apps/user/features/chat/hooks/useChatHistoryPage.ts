@@ -7,6 +7,7 @@ import { useCustomQuery } from "@/shared/hooks/useCustomQuery";
 export function useChatHistoryPage() {
 	const { data, isPending } = useCustomQuery(chatAPI.chatHistory, {
 		queryKey: ["chatHistory"],
+		suppressErrorToast: true,
 	});
 
 	const chats = data?.data?.chats ?? [];

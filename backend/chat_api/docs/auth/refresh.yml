@@ -26,3 +26,24 @@ responses:
               example: Bearer
   401:
     description: Invalid or missing refresh token
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 401
+        error:
+          type: string
+          example: "invalid token: ..."
+        errorKey:
+          type: string
+          example: auth.invalidToken
+        errorCode:
+          type: integer
+          example: 1002
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true
