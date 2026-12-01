@@ -5,7 +5,7 @@ from sqlalchemy import func
 from ..extensions import db
 from chat_api.models import User, Job, Chat, Message
 
-from ..utils.response_utils import api_ok, api_error
+from ..utils.response_utils import api_ok, api_error_from_key
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
 landing_bp = Blueprint("landing", __name__)
@@ -152,4 +152,4 @@ def get_landing_data():
 
     except Exception as e:
         current_app.logger.exception("Landing data error: %s", e)
-        return api_error("failed to fetch landing data", http_status=500)
+        return api_error_from_key("generic.landingFailed")

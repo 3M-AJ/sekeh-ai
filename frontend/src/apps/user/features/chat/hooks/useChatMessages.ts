@@ -28,11 +28,14 @@ const EMPTY_MESSAGES: MessageObject[] = [];
 
 export function useChatMessages(chatId?: string) {
 	const isChatReady = Boolean(chatId);
-	const { data, isLoading, refetch } = useCustomQuery({
-		key: ["chatMessages", chatId],
-		func: () => chatAPI.allMessages(chatId ?? ""),
-		options: { enabled: isChatReady },
-	});
+	const { data, isLoading, refetch } = useCustomQuery(
+		() => chatAPI.allMessages(chatId ?? ""),
+		{
+			queryKey: ["chatMessages", chatId],
+			enabled: isChatReady,
+			suppressErrorToast: true,
+		},
+	);
 	const chat = data?.data.chat ?? null;
 	const draft = data?.data.draft ?? null;
 	const interviewState = data?.data.interview_state ?? null;

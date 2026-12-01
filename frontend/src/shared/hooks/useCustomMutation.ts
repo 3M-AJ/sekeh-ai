@@ -9,10 +9,18 @@ import type { AxiosError } from "axios";
 
 // Types
 import type { Exceptions } from "@/shared/api/client";
+import { reportApiError } from "@/shared/api/resolveApiError";
 
-// Utils
-import { toast } from "@/shared/lib/toast";
-import i18n from "@/shared/i18n";
+export type CustomMutationConfig<
+	TData = unknown,
+	TError = AxiosError<Exceptions>,
+	TVariables = void,
+	TContext = unknown,
+> = UseMutationOptions<TData, TError, TVariables, TContext> & {
+	invalidateKeys?: QueryKey | QueryKey[];
+	/** Skip the shared API error toast (rare; prefer central handling). */
+	suppressErrorToast?: boolean;
+};
 
 export function useCustomMutation<
 	TData = unknown,
@@ -21,10 +29,10 @@ export function useCustomMutation<
 	TError = AxiosError<Exceptions>,
 >(
 	mutationFn: (variables: TVariables) => Promise<TData>,
-	options?: UseMutationOptions<TData, TError, TVariables, TContext>,
-	queryKeyToInvalidate?: QueryKey | QueryKey[],
+	config?: CustomMutationConfig<TData, TError, TVariables, TContext>,
 ): UseMutationResult<TData, TError, TVariables, TContext> {
 	const queryClient = useQueryClient();
+	const { invalidateKeys, suppressErrorToast, ...options } = config ?? {};
 
 	return useMutation<TData, TError, TVariables, TContext>({
 		mutationFn,
@@ -32,10 +40,11 @@ export function useCustomMutation<
 		onSuccess: (data, variables, onMutateResult, context) => {
 			options?.onSuccess?.(data, variables, onMutateResult, context);
 
-			if (queryKeyToInvalidate) {
-				const keys = Array.isArray(queryKeyToInvalidate)
-					? queryKeyToInvalidate
-					: [queryKeyToInvalidate];
+			if (invalidateKeys) {
+				const keys: QueryKey[] =
+					invalidateKeys.length > 0 && Array.isArray(invalidateKeys[0])
+						? (invalidateKeys as QueryKey[])
+						: [invalidateKeys as QueryKey];
 
 				keys.forEach((key) => {
 					queryClient.invalidateQueries({ queryKey: key });
@@ -44,11 +53,9 @@ export function useCustomMutation<
 		},
 		onError: (data, variables, onMutateResult, context) => {
 			options?.onError?.(data, variables, onMutateResult, context);
-
-			const error = data as AxiosError<Exceptions>;
-			toast.error(
-				error.response?.data.error ?? i18n.t("toasts:common.error.unknown"),
-			);
+			if (!suppressErrorToast) {
+				reportApiError(data);
+			}
 		},
 	});
 }

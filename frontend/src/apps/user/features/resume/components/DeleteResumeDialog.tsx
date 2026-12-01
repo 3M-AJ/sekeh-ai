@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -25,12 +24,11 @@ export default function DeleteResumeDialog({
 }) {
 	const { t } = useTranslation("common");
 	const { closeDialog } = useDialogContext();
-	const queryClient = useQueryClient();
 	const { mutate, isPending } = useCustomMutation(resumeAPI.deleteResume, {
+		invalidateKeys: ["resumes"],
 		onSuccess: () => {
 			toast.success(i18n.t("toasts:resume.success.deleted"));
 			closeDialog();
-			queryClient.invalidateQueries({ queryKey: ["resumes"] });
 		},
 	});
 

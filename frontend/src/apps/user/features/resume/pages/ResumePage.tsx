@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
 	Download,
 	Eye,
@@ -19,18 +18,12 @@ import Button from "@/shared/components/ui/Button";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 import { ResumeListSkeleton } from "@/shared/components/feedback/Skeleton";
 
-// Hooks & Services
+// Hooks
 import { useResumePage } from "@/apps/user/features/resume/hooks/useResumePage";
-import { resumeAPI } from "@/apps/user/features/resume/service/resumeService";
-import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/cn";
 
 export default function ResumePage() {
 	const { t } = useTranslation("common");
-	const [downloadingId, setDownloadingId] = useState<number | string | null>(
-		null,
-	);
-
 	const {
 		formData,
 		errors,
@@ -38,6 +31,8 @@ export default function ResumePage() {
 		isLoading,
 		validate,
 		handleChange,
+		handleDownload,
+		downloadingId,
 		isCreateOpen,
 		openCreate,
 		closeCreate,
@@ -58,22 +53,6 @@ export default function ResumePage() {
 		isUpdatePending,
 		isDeletePending,
 	} = useResumePage();
-
-	async function handleDownload(id: number | string, title: string) {
-		if (downloadingId) return;
-		setDownloadingId(id);
-		try {
-			await resumeAPI.downloadResumePdf(id, title);
-		} catch {
-			toast.error(
-				t("resume.downloadFailed", {
-					defaultValue: "دانلود فایل PDF رزومه با خطا مواجه شد.",
-				}),
-			);
-		} finally {
-			setDownloadingId(null);
-		}
-	}
 
 	return (
 		<>
@@ -129,7 +108,7 @@ export default function ResumePage() {
 											variant="outline"
 											size="sm"
 											onClick={() =>
-												void handleDownload(resume.id, resume.title)
+												handleDownload(resume.id, resume.title)
 											}
 											disabled={cardBusy}
 											aria-busy={isDownloading}>
@@ -192,7 +171,7 @@ export default function ResumePage() {
 				onConfirmDelete={confirmDelete}
 				onDownload={() => {
 					if (!detailResume) return;
-					void handleDownload(detailResume.id, detailResume.title);
+					handleDownload(detailResume.id, detailResume.title);
 				}}
 			/>
 		</>

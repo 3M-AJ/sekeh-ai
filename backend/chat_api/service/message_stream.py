@@ -4,7 +4,7 @@ from chat_api.models import Message
 from chat_api.models.job_card import JobCard
 from ..extensions import db
 
-from ..utils.message_utils import sse
+from ..utils.message_utils import sse, sse_error_from_key
 from ..utils.chat_utils import chat_brief
 from .botMessage import generate_bot_reply
 from .memory_summary import maybe_update_chat_summary
@@ -28,16 +28,16 @@ def stream_bot_reply(chat, user_msg, user_text: str, user_id: int, title_changed
         try:
             first = next(reply_gen)
         except StopIteration:
-            yield sse("error", {"message": "empty response from bot"})
+            yield sse_error_from_key("chat.botEmptyResponse")
             return
 
         if not isinstance(first, tuple) or len(first) != 2:
-            yield sse("error", {"message": "protocol error: invalid first yield"})
+            yield sse_error_from_key("chat.botProtocolInvalid")
             return
 
         tag, intent_type = first
         if tag != "intent":
-            yield sse("error", {"message": "protocol error: first yield must be intent"})
+            yield sse_error_from_key("chat.botProtocolIntent")
             return
 
         yield sse("meta", {
@@ -61,7 +61,7 @@ def stream_bot_reply(chat, user_msg, user_text: str, user_id: int, title_changed
                 yield sse("content", {"delta": chunk})
 
         if not full_text.strip():
-            yield sse("error", {"message": "empty bot content"})
+            yield sse_error_from_key("chat.botEmptyContent")
             return
 
         bot_msg = Message(
@@ -101,4 +101,4 @@ def stream_bot_reply(chat, user_msg, user_text: str, user_id: int, title_changed
             # The database connection may already be dead. Remove the scoped
             # session so the next request receives a fresh connection.
             db.session.remove()
-        yield sse("error", {"message": str(e)})
+        yield sse_error_from_key("chat.botUnhandled", message=str(e))

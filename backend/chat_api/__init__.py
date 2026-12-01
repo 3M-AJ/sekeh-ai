@@ -73,19 +73,23 @@ def create_app(config_overrides: dict | None = None):
 
     @jwt.unauthorized_loader
     def jwt_missing_token(reason):
-        return jsonify({"error": f"missing token: {reason}"}), 401
+        from chat_api.utils.response_utils import api_error_from_key
+        return api_error_from_key("auth.missingToken", error=f"missing token: {reason}")
 
     @jwt.invalid_token_loader
     def jwt_invalid_token(reason):
-        return jsonify({"error": f"invalid token: {reason}"}), 401
+        from chat_api.utils.response_utils import api_error_from_key
+        return api_error_from_key("auth.invalidToken", error=f"invalid token: {reason}")
 
     @jwt.expired_token_loader
     def jwt_expired_token(jwt_header, jwt_payload):
-        return jsonify({"error": "token expired"}), 401
+        from chat_api.utils.response_utils import api_error_from_key
+        return api_error_from_key("auth.tokenExpired")
 
     @jwt.revoked_token_loader
     def jwt_revoked_token(jwt_header, jwt_payload):
-        return jsonify({"error": "token revoked"}), 401
+        from chat_api.utils.response_utils import api_error_from_key
+        return api_error_from_key("auth.tokenRevoked")
 
     # Register blueprints
     from .routes.auth import auth_bp

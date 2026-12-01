@@ -8,10 +8,10 @@ export function useJobsPage() {
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(1);
 	const queryClient = useQueryClient();
-	const { data, isPending } = useCustomQuery({
-		key: ["adminJobs", search, page],
-		func: () => jobsAPI.jobs({ q: search, page, per_page: 20 }),
-	});
+	const { data, isPending } = useCustomQuery(
+		() => jobsAPI.jobs({ q: search, page, per_page: 20 }),
+		{ queryKey: ["adminJobs", search, page], suppressErrorToast: true },
+	);
 
 	const handleSearchChange = (value: string) => {
 		setPage(1);

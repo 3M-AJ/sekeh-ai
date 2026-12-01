@@ -30,6 +30,8 @@ from ..service.job_search import SearchInfrastructureError, execute_job_search
 from ..service.message_stream import stream_bot_reply
 from ..service.mock_interview import (
     InterviewModelError,
+    InterviewStateMissingError,
+    StaleQuestionError,
     build_public_interview_state,
     handle_interview_turn,
     start_interview,
@@ -45,8 +47,8 @@ from ..service.qom_llm import chunk_text
 from ..service.resume_builder import handle_resume_builder_turn
 from ..service.title_gen import generate_chat_title
 from ..utils.chat_utils import chat_brief, current_user_id, get_chat_if_owner
-from ..utils.message_utils import message_dto, sse
-from ..utils.response_utils import api_ok, api_error
+from ..utils.message_utils import message_dto, sse, sse_error_from_key
+from ..utils.response_utils import api_ok, api_error_from_key
 
 message_bp = Blueprint("message", __name__)
 
@@ -111,7 +113,7 @@ def get_messages(chat_id):
     user_id = current_user_id()
     chat = get_chat_if_owner(chat_id, user_id)
     if not chat:
-        return api_error("chat not found", 404, code="CHAT_NOT_FOUND")
+        return api_error_from_key("chat.notFound")
 
     messages = (
         Message.query.filter_by(chat_id=chat_id)
@@ -167,28 +169,34 @@ def create_message(chat_id):
     user_id = current_user_id()
     chat = get_chat_if_owner(chat_id, user_id)
     if not chat:
-        return api_error("chat not found", 404, code="CHAT_NOT_FOUND")
+        return api_error_from_key("chat.notFound")
 
     body = request.get_json(silent=True)
     if body is None or not isinstance(body, dict):
-        return api_error("request body must be a valid JSON object", 400, code="INVALID_JSON")
+        return api_error_from_key("validation.invalidJson")
 
     # Enforce global input length limits before mode dispatch
     max_input = _cfg_int("MAX_INPUT_CHARS", 12000)
     max_resume = _cfg_int("MAX_RESUME_TEXT_CHARS", 12000)
     raw_content = body.get("content")
     if raw_content is not None and not isinstance(raw_content, str):
-        return api_error("content must be a string", 400, code="INVALID_CONTENT")
+        return api_error_from_key("validation.invalidContent")
     content = (raw_content or "").strip()
     if len(content) > max_input:
-        return api_error(f"content exceeds max length ({max_input} chars)", 400, code="INPUT_TOO_LONG")
+        return api_error_from_key(
+            "validation.entryTooLong",
+            params={"entry": "content", "max": max_input},
+        )
 
     raw_resume_text = body.get("resume_text")
     if raw_resume_text is not None and not isinstance(raw_resume_text, str):
-        return api_error("resume_text must be a string", 400, code="INVALID_RESUME_TEXT")
+        return api_error_from_key("validation.invalidResumeTextType")
     resume_text = (raw_resume_text or "").strip()
     if len(resume_text) > max_resume:
-        return api_error(f"resume_text exceeds max length ({max_resume} chars)", 400, code="INPUT_TOO_LONG")
+        return api_error_from_key(
+            "validation.entryTooLong",
+            params={"entry": "resume_text", "max": max_resume},
+        )
 
     mode = chat.mode or "general"
 
@@ -197,7 +205,9 @@ def create_message(chat_id):
     # ============================================================
     if mode == "general":
         if not content:
-            return api_error("content is required", 400, code="CONTENT_REQUIRED")
+            return api_error_from_key(
+                "validation.entryRequired", params={"entry": "content"}
+            )
 
         user_msg = Message(chat_id=chat_id, content=content, role="user")
         db.session.add(user_msg)
@@ -220,13 +230,9 @@ def create_message(chat_id):
     # ============================================================
     idem_key = (request.headers.get("Idempotency-Key") or "").strip()
     if not idem_key:
-        return api_error(
-            "Idempotency-Key header is required for specialized chat operations",
-            400,
-            code="IDEMPOTENCY_KEY_REQUIRED",
-        )
+        return api_error_from_key("validation.idempotencyKeyRequired")
     if len(idem_key) > 128:
-        return api_error("Idempotency-Key is too long", 400, code="INVALID_IDEMPOTENCY_KEY")
+        return api_error_from_key("validation.idempotencyKeyTooLong")
 
     idem_state, idem_rec = begin_idempotency(
         user_id=user_id,
@@ -236,26 +242,18 @@ def create_message(chat_id):
         payload=body,
     )
     if idem_state == "conflict":
-        return api_error(
-            "Idempotency-Key was already used with a different payload",
-            409,
-            code="IDEMPOTENCY_CONFLICT",
-        )
+        return api_error_from_key("chat.idempotencyConflict")
     if idem_state == "in_progress":
-        return api_error(
-            "An operation with this Idempotency-Key is currently in progress",
-            409,
+        return api_error_from_key(
+            "chat.operationInProgress",
             data={"recovery_url": f"/api/chats/{chat_id}/messages"},
-            code="IN_PROGRESS",
         )
     if idem_state == "replay" and idem_rec.response_json:
         return _sse_response(_replay_sse_events(idem_rec.response_json))
     if idem_state == "failed_retryable":
-        return api_error(
-            "The previous operation with this Idempotency-Key failed. Submit an explicit retry with a new Idempotency-Key.",
-            409,
+        return api_error_from_key(
+            "chat.previousOperationFailed",
             data={"recovery_url": f"/api/chats/{chat_id}/messages"},
-            code="PREVIOUS_OPERATION_FAILED",
         )
 
     # Reject overlapping processing operation on the same chat even with a different key
@@ -264,14 +262,12 @@ def create_message(chat_id):
     ).first()
     if active_op:
         fail_idempotency(idem_rec, http_status=409)
-        return api_error(
-            "Another operation is currently in progress on this chat",
-            409,
+        return api_error_from_key(
+            "chat.operationInProgress",
             data={
                 "operation_id": active_op.operation_id,
                 "recovery_url": f"/api/chats/{chat_id}/messages",
             },
-            code="OPERATION_IN_PROGRESS",
         )
 
     if mode == "resume_builder":
@@ -282,7 +278,7 @@ def create_message(chat_id):
         return _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, idem_rec)
 
     fail_idempotency(idem_rec, http_status=400)
-    return api_error("unsupported chat mode", 400, code="INVALID_MODE")
+    return api_error_from_key("validation.invalidMode")
 
 
 # ============================================================
@@ -292,16 +288,16 @@ def _handle_resume_builder_post(chat, user_id, body, content, idem_key, idem_rec
     action = (body.get("action") or "message").strip()
     if action not in ("message", "confirm_resume"):
         fail_idempotency(idem_rec, http_status=400)
-        return api_error("invalid action for resume_builder", 400, code="INVALID_ACTION")
+        return api_error_from_key("resume.invalidAction")
 
     if action == "message" and not content:
         fail_idempotency(idem_rec, http_status=400)
-        return api_error("content is required", 400, code="CONTENT_REQUIRED")
+        return api_error_from_key("resume.contentRequired")
 
     edited_resume_data = body.get("resume_data")
     if edited_resume_data is not None and not isinstance(edited_resume_data, dict):
         fail_idempotency(idem_rec, http_status=400)
-        return api_error("resume_data must be an object", 400, code="INVALID_RESUME_DATA")
+        return api_error_from_key("resume.invalidResumeData")
 
     op = WorkflowOperation(
         chat_id=chat.chat_id,
@@ -367,26 +363,21 @@ def _handle_resume_builder_post(chat, user_id, body, content, idem_key, idem_rec
             yield from _replay_sse_events(replay_payload)
         except ValueError as exc:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, str(exc), "اطلاعات کافی برای ذخیره رزومه وجود ندارد.")
-            yield sse(
-                "error",
-                {
-                    "code": str(exc),
-                    "message": "اطلاعات کافی برای ذخیره رزومه وجود ندارد. لطفاً عنوان شغلی هدف و مهارت‌ها یا سوابق خود را وارد کنید.",
-                    "retryable": True,
-                },
+            resume_error_key = (
+                getattr(exc, "error_key", None)
+                or ("resume.infoIncomplete" if str(exc) == "RESUME_INFO_INCOMPLETE" else "resume.builderError")
             )
+            _mark_op_failed(
+                op_id,
+                idem_id,
+                resume_error_key,
+                "Resume builder validation failed.",
+            )
+            yield sse_error_from_key(resume_error_key, retryable=True)
         except Exception:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, "RESUME_BUILDER_ERROR", "خطا در پردازش رزومه‌ساز")
-            yield sse(
-                "error",
-                {
-                    "code": "RESUME_BUILDER_ERROR",
-                    "message": "در حال حاضر امکان پردازش درخواست رزومه‌ساز وجود ندارد. لطفاً دوباره تلاش کنید.",
-                    "retryable": True,
-                },
-            )
+            _mark_op_failed(op_id, idem_id, "resume.builderError", "Resume builder processing error.")
+            yield sse_error_from_key("resume.builderError", retryable=True)
 
     return _sse_response(_gen())
 
@@ -397,29 +388,23 @@ def _handle_resume_builder_post(chat, user_id, body, content, idem_key, idem_rec
 def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key, idem_rec):
     if chat.workflow_status == "completed":
         fail_idempotency(idem_rec, http_status=409)
-        return api_error(
-            "This job search chat has already completed. Create a new chat to run another search.",
-            409,
-            code="SEARCH_ALREADY_COMPLETED",
-        )
+        return api_error_from_key("jobsearch.alreadyCompleted")
 
     action = (body.get("action") or "start").strip()
     if action != "start":
         fail_idempotency(idem_rec, http_status=400)
-        return api_error("job_search only accepts action='start'", 400, code="INVALID_ACTION")
+        return api_error_from_key("jobsearch.invalidAction")
 
     client_version = body.get("draft_version")
     if isinstance(client_version, bool) or not isinstance(client_version, int):
         fail_idempotency(idem_rec, http_status=400)
-        return api_error("draft_version is required", 400, code="DRAFT_VERSION_REQUIRED")
+        return api_error_from_key("jobsearch.draftVersionRequired")
 
     if client_version != (chat.draft_version or 1):
         fail_idempotency(idem_rec, http_status=409)
-        return api_error(
-            "Draft version is stale; reload the draft before sending.",
-            409,
+        return api_error_from_key(
+            "jobsearch.draftVersionConflict",
             data={"chat": chat_brief(chat), "draft": build_draft_payload(chat, user_id)},
-            code="DRAFT_VERSION_CONFLICT",
         )
 
     ctx = get_or_create_context(chat)
@@ -428,11 +413,7 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
     # Reject simultaneous saved resume attachment and resume_text
     if selected_resume_id is not None and resume_text:
         fail_idempotency(idem_rec, http_status=400)
-        return api_error(
-            "Cannot use both a selected saved resume and pasted resume_text simultaneously. Remove one before sending.",
-            400,
-            code="RESUME_INPUT_CONFLICT",
-        )
+        return api_error_from_key("jobsearch.resumeInputConflict")
 
     # Re-verify saved attachment ownership & existence on Send
     selected_resume = None
@@ -440,14 +421,10 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
         selected_resume = get_owned_resume(selected_resume_id, user_id)
         if not selected_resume:
             fail_idempotency(idem_rec, http_status=404)
-            return api_error(
-                "The selected resume was deleted or is no longer available. Remove or replace it before sending.",
-                404,
-                code="ATTACHMENT_NOT_FOUND",
-            )
+            return api_error_from_key("jobsearch.attachmentNotFound")
         if not is_usable_resume_text(selected_resume.content):
             fail_idempotency(idem_rec, http_status=400)
-            return api_error("Selected resume content is empty or unusable", 400, code="UNUSABLE_RESUME")
+            return api_error_from_key("jobsearch.unusableResume")
 
     # Build unified ranking input & validate BEFORE reserving coins
     if selected_resume is not None:
@@ -458,11 +435,7 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
     elif resume_text:
         if not is_usable_resume_text(resume_text):
             fail_idempotency(idem_rec, http_status=400)
-            return api_error(
-                "Please provide usable resume text or searchable job criteria.",
-                400,
-                code="SEARCH_INPUT_REQUIRED",
-            )
+            return api_error_from_key("jobsearch.inputRequired")
         ranking_input = resume_text
         preferences = "" if is_placeholder_text(content) else content
         rank_basis = "resume_match"
@@ -470,10 +443,9 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
     else:
         if not is_valid_search_input(content):
             fail_idempotency(idem_rec, http_status=400)
-            return api_error(
-                "Please provide a resume or a specific target role, skills, or experience to search.",
-                400,
-                code="SEARCH_INPUT_REQUIRED",
+            return api_error_from_key(
+                "jobsearch.inputRequired",
+                error="Please provide a resume or a specific target role, skills, or experience to search.",
             )
         ranking_input = content
         preferences = ""
@@ -486,18 +458,19 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
         billing_info = get_job_search_billing_info()
     except BillingConfigError as exc:
         fail_idempotency(idem_rec, http_status=503)
-        return api_error(str(exc), 503, code=exc.code)
+        return api_error_from_key(
+            getattr(exc, "error_key", "billing.notConfigured"),
+            http_status=503,
+        )
 
     if billing_info.get("enabled"):
         try:
             verify_price_confirmation(billing_info, body.get("price_token"))
         except PriceChangedError as exc:
             fail_idempotency(idem_rec, http_status=409)
-            return api_error(
-                str(exc),
-                409,
+            return api_error_from_key(
+                getattr(exc, "error_key", "billing.priceChanged"),
                 data={"billing": exc.billing_info},
-                code=exc.code,
             )
 
     op = WorkflowOperation(
@@ -524,15 +497,19 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
             )
             reservation_id = reservation.reservation_id
         except InsufficientCoinsError as exc:
-            _mark_op_failed(op_id, idem_rec.id, exc.code, str(exc), http_status=402)
-            return api_error(
-                "Insufficient coins to run job search.",
-                402,
+            _mark_op_failed(
+                op_id,
+                idem_rec.id,
+                getattr(exc, "error_key", "billing.insufficientCoins"),
+                str(exc),
+                http_status=402,
+            )
+            return api_error_from_key(
+                getattr(exc, "error_key", "billing.insufficientCoins"),
                 data={
                     "required_coins": exc.required_coins,
                     "balance_coins": exc.balance_coins,
                 },
-                code=exc.code,
             )
 
     chat_id = chat.chat_id
@@ -574,16 +551,11 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
                         _mark_op_failed(
                             op_id,
                             idem_id,
-                            "RESERVATION_NOT_CAPTURABLE",
+                            "billing.reservationNotCapturable",
                             "Coin reservation expired before search could be finalized.",
                         )
-                        yield sse(
-                            "error",
-                            {
-                                "code": "RESERVATION_NOT_CAPTURABLE",
-                                "message": "رزرو سکه منقضی شد و هزینه‌ای کسر نشد. لطفاً دوباره تلاش کنید.",
-                                "retryable": True,
-                            },
+                        yield sse_error_from_key(
+                            "billing.reservationNotCapturable", retryable=True
                         )
                         return
                     charged = True
@@ -663,24 +635,20 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
             db.session.commit()
             yield from _replay_sse_events(replay_payload)
 
-        except SearchInfrastructureError:
+        except SearchInfrastructureError as exc:
             db.session.rollback()
             if reservation_id is not None:
                 release_reservation(reservation_id, reason="infrastructure_error", commit=True)
+            search_error_key = getattr(
+                exc, "error_key", "jobsearch.infrastructureError"
+            )
             _mark_op_failed(
                 op_id,
                 idem_id,
-                "SEARCH_INFRASTRUCTURE_ERROR",
+                search_error_key,
                 "Search service is temporarily unavailable.",
             )
-            yield sse(
-                "error",
-                {
-                    "code": "SEARCH_INFRASTRUCTURE_ERROR",
-                    "message": "سرویس جستجوی شغل موقتاً در دسترس نیست. هزینه‌ای کسر نشد؛ لطفاً دوباره تلاش کنید.",
-                    "retryable": True,
-                },
-            )
+            yield sse_error_from_key(search_error_key, retryable=True)
         except Exception:
             db.session.rollback()
             if reservation_id is not None:
@@ -688,17 +656,10 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
             _mark_op_failed(
                 op_id,
                 idem_id,
-                "SEARCH_FAILED",
+                "jobsearch.failed",
                 "Job search failed unexpectedly.",
             )
-            yield sse(
-                "error",
-                {
-                    "code": "SEARCH_FAILED",
-                    "message": "خطا در اجرای جستجوی شغل. هزینه‌ای کسر نشد؛ لطفاً دوباره تلاش کنید.",
-                    "retryable": True,
-                },
-            )
+            yield sse_error_from_key("jobsearch.failed", retryable=True)
 
     return _sse_response(_gen())
 
@@ -709,11 +670,7 @@ def _handle_job_search_post(chat, user_id, body, content, resume_text, idem_key,
 def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, idem_rec):
     if chat.workflow_status == "completed":
         fail_idempotency(idem_rec, http_status=409)
-        return api_error(
-            "This mock interview is already completed. Create a new chat to practice again.",
-            409,
-            code="INTERVIEW_ALREADY_COMPLETED",
-        )
+        return api_error_from_key("interview.alreadyCompleted")
 
     # ------------------------------------------------------------
     # Start from draft
@@ -722,20 +679,18 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
         action = (body.get("action") or "start").strip()
         if action != "start":
             fail_idempotency(idem_rec, http_status=400)
-            return api_error("interview draft requires action='start'", 400, code="INVALID_ACTION")
+            return api_error_from_key("interview.invalidStartAction")
 
         client_version = body.get("draft_version")
         if isinstance(client_version, bool) or not isinstance(client_version, int):
             fail_idempotency(idem_rec, http_status=400)
-            return api_error("draft_version is required", 400, code="DRAFT_VERSION_REQUIRED")
+            return api_error_from_key("interview.draftVersionRequired")
 
         if client_version != (chat.draft_version or 1):
             fail_idempotency(idem_rec, http_status=409)
-            return api_error(
-                "Draft version is stale; reload the draft before starting.",
-                409,
+            return api_error_from_key(
+                "interview.draftVersionConflict",
                 data={"chat": chat_brief(chat), "draft": build_draft_payload(chat, user_id)},
-                code="DRAFT_VERSION_CONFLICT",
             )
 
         ctx = get_or_create_context(chat)
@@ -744,26 +699,18 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
         # Validate mutual exclusivity of selected DB job vs manual_job
         if ctx.selected_job_id is not None and manual_job is not None:
             fail_idempotency(idem_rec, http_status=400)
-            return api_error(
-                "Cannot specify both a selected catalog job and a manual_job. Remove one before starting.",
-                400,
-                code="JOB_INPUT_CONFLICT",
-            )
+            return api_error_from_key("interview.jobInputConflict")
 
         if ctx.selected_job_id is None and manual_job is None:
             fail_idempotency(idem_rec, http_status=400)
-            return api_error(
-                "A job posting is required to start the mock interview.",
-                400,
-                code="INTERVIEW_JOB_REQUIRED",
-            )
+            return api_error_from_key("interview.jobRequired")
 
         # Resolve job snapshot
         if ctx.selected_job_id is not None:
             job = get_accessible_job(ctx.selected_job_id)
             if not job:
                 fail_idempotency(idem_rec, http_status=404)
-                return api_error("Selected job posting was not found", 404, code="JOB_NOT_FOUND")
+                return api_error_from_key("interview.jobNotFound")
             job_snapshot = {
                 "source": "catalog",
                 "job_id": int(job.job_id),
@@ -775,7 +722,7 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
         else:
             if not isinstance(manual_job, dict):
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error("manual_job must be an object with title and description", 400, code="INVALID_MANUAL_JOB")
+                return api_error_from_key("interview.invalidManualJob")
             m_title = (manual_job.get("title") or "").strip() if isinstance(manual_job.get("title"), str) else ""
             m_desc = (manual_job.get("description") or "").strip() if isinstance(manual_job.get("description"), str) else ""
             max_t = _cfg_int("MAX_MANUAL_JOB_TITLE_CHARS", 200)
@@ -783,20 +730,25 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
 
             if not m_title:
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error("manual_job.title is required", 400, code="INVALID_MANUAL_JOB")
+                return api_error_from_key(
+                    "validation.entryRequired",
+                    params={"entry": "manual_job_title"},
+                )
             if len(m_title) > max_t:
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error(f"manual_job.title exceeds {max_t} chars", 400, code="INPUT_TOO_LONG")
+                return api_error_from_key(
+                    "validation.entryTooLong",
+                    params={"entry": "manual_job_title", "max": max_t},
+                )
             if not m_desc or is_link_only_text(m_desc):
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error(
-                    "manual_job.description must contain actual job responsibilities or description (a link alone is not sufficient).",
-                    400,
-                    code="INVALID_MANUAL_JOB",
-                )
+                return api_error_from_key("interview.manualJobDescInvalid")
             if len(m_desc) > max_d:
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error(f"manual_job.description exceeds {max_d} chars", 400, code="INPUT_TOO_LONG")
+                return api_error_from_key(
+                    "validation.entryTooLong",
+                    params={"entry": "manual_job_description", "max": max_d},
+                )
 
             job_snapshot = {
                 "source": "manual",
@@ -810,18 +762,14 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
         # Resolve optional resume snapshot
         if ctx.selected_resume_id is not None and resume_text:
             fail_idempotency(idem_rec, http_status=400)
-            return api_error(
-                "Cannot use both a selected saved resume and pasted resume_text simultaneously.",
-                400,
-                code="RESUME_INPUT_CONFLICT",
-            )
+            return api_error_from_key("interview.resumeInputConflict")
 
         resume_snapshot = None
         if ctx.selected_resume_id is not None:
             res = get_owned_resume(ctx.selected_resume_id, user_id)
             if not res:
                 fail_idempotency(idem_rec, http_status=404)
-                return api_error("Selected resume not found", 404, code="RESUME_NOT_FOUND")
+                return api_error_from_key("interview.resumeNotFound")
             resume_snapshot = {
                 "source": "saved",
                 "resume_id": res.id,
@@ -831,7 +779,7 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
         elif resume_text:
             if not is_usable_resume_text(resume_text):
                 fail_idempotency(idem_rec, http_status=400)
-                return api_error("Provided resume_text is too short or invalid", 400, code="INVALID_RESUME_TEXT")
+                return api_error_from_key("interview.invalidResumeText")
             resume_snapshot = {
                 "source": "pasted",
                 "resume_id": None,
@@ -876,28 +824,25 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
                 }
                 _mark_op_succeeded(op_id, idem_id, result["bot_message"].message_id, replay_payload)
                 yield from _replay_sse_events(replay_payload)
-            except InterviewModelError:
+            except InterviewModelError as exc:
                 db.session.rollback()
-                _mark_op_failed(op_id, idem_id, "INTERVIEW_MODEL_ERROR", "Failed to generate first interview question.")
-                yield sse(
-                    "error",
-                    {
-                        "code": "INTERVIEW_MODEL_ERROR",
-                        "message": "در حال حاضر تولید سوال مصاحبه با خطا مواجه شد. لطفاً دوباره تلاش کنید.",
-                        "retryable": True,
-                    },
+                interview_error_key = getattr(exc, "error_key", "interview.modelError")
+                _mark_op_failed(
+                    op_id,
+                    idem_id,
+                    interview_error_key,
+                    "Failed to generate first interview question.",
                 )
+                yield sse_error_from_key(interview_error_key, retryable=True)
             except Exception:
                 db.session.rollback()
-                _mark_op_failed(op_id, idem_id, "INTERVIEW_ERROR", "Unexpected error starting interview.")
-                yield sse(
-                    "error",
-                    {
-                        "code": "INTERVIEW_ERROR",
-                        "message": "خطا در شروع مصاحبه آزمایشی. لطفاً دوباره تلاش کنید.",
-                        "retryable": True,
-                    },
+                _mark_op_failed(
+                    op_id,
+                    idem_id,
+                    "interview.startError",
+                    "Unexpected error starting interview.",
                 )
+                yield sse_error_from_key("interview.startError", retryable=True)
 
         return _sse_response(_gen_start())
 
@@ -907,15 +852,11 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
     action = (body.get("action") or "answer").strip()
     if action not in ("answer", "skip", "clarify", "finish"):
         fail_idempotency(idem_rec, http_status=400)
-        return api_error(
-            "invalid interview action; allowed: answer, skip, clarify, finish",
-            400,
-            code="INVALID_ACTION",
-        )
+        return api_error_from_key("interview.invalidAction")
 
     if action == "answer" and not content:
         fail_idempotency(idem_rec, http_status=400)
-        return api_error("content is required when action='answer'", 400, code="CONTENT_REQUIRED")
+        return api_error_from_key("interview.answerContentRequired")
 
     ctx = chat.workflow_context
     current_qid = (ctx.interview_state_json or {}).get("current_question_id") if ctx else None
@@ -923,9 +864,8 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
     if action in ("answer", "skip", "clarify"):
         if not question_id or question_id != current_qid:
             fail_idempotency(idem_rec, http_status=409)
-            return api_error(
-                "This question is no longer current. Reload the chat to see the active question.",
-                409,
+            return api_error_from_key(
+                "interview.staleQuestion",
                 data={
                     "current_question_id": current_qid,
                     "interview_state": build_public_interview_state(
@@ -933,7 +873,6 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
                         chat.workflow_status,
                     ),
                 },
-                code="STALE_QUESTION",
             )
 
     op = WorkflowOperation(
@@ -972,39 +911,35 @@ def _handle_interview_post(chat, user_id, body, content, resume_text, idem_key, 
             }
             _mark_op_succeeded(op_id, idem_id, result["bot_message"].message_id, replay_payload)
             yield from _replay_sse_events(replay_payload)
-        except PermissionError:
+        except StaleQuestionError as exc:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, "STALE_QUESTION", "Question is no longer current.")
-            yield sse(
-                "error",
-                {
-                    "code": "STALE_QUESTION",
-                    "message": "این سوال دیگر فعال نیست. لطفاً صفحه را تازه‌سازی کنید.",
-                    "retryable": False,
-                },
-            )
-        except InterviewModelError:
+            stale_key = getattr(exc, "error_key", "interview.staleQuestion")
+            _mark_op_failed(op_id, idem_id, stale_key, "Question is no longer current.")
+            yield sse_error_from_key(stale_key, retryable=False)
+        except InterviewStateMissingError as exc:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, "INTERVIEW_MODEL_ERROR", "Model failed to produce a valid interview turn.")
-            yield sse(
-                "error",
-                {
-                    "code": "INTERVIEW_MODEL_ERROR",
-                    "message": "تولید پاسخ مصاحبه‌گر با خطا مواجه شد. سوال فعلی تغییر نکرده است؛ لطفاً دوباره تلاش کنید.",
-                    "retryable": True,
-                },
+            missing_key = getattr(exc, "error_key", "interview.stateMissing")
+            _mark_op_failed(op_id, idem_id, missing_key, "Interview state is missing.")
+            yield sse_error_from_key(missing_key, retryable=False)
+        except InterviewModelError as exc:
+            db.session.rollback()
+            interview_error_key = getattr(exc, "error_key", "interview.modelError")
+            _mark_op_failed(
+                op_id,
+                idem_id,
+                interview_error_key,
+                "Model failed to produce a valid interview turn.",
             )
+            yield sse_error_from_key(interview_error_key, retryable=True)
         except Exception:
             db.session.rollback()
-            _mark_op_failed(op_id, idem_id, "INTERVIEW_ERROR", "Unexpected interview error.")
-            yield sse(
-                "error",
-                {
-                    "code": "INTERVIEW_ERROR",
-                    "message": "خطا در پردازش مرحله مصاحبه. لطفاً دوباره تلاش کنید.",
-                    "retryable": True,
-                },
+            _mark_op_failed(
+                op_id,
+                idem_id,
+                "interview.turnError",
+                "Unexpected interview error.",
             )
+            yield sse_error_from_key("interview.turnError", retryable=True)
 
     return _sse_response(_gen_turn())
 

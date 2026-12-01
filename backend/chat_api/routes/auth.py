@@ -11,7 +11,7 @@ from flask_jwt_extended import (
 from ..extensions import db, bcrypt
 from chat_api.models import User, TokenBlocklist
 
-from ..utils.response_utils import api_ok, api_error, normalize_username
+from ..utils.response_utils import api_ok, api_error_from_key, normalize_username
 from ..service.auth_validators import validate_username, validate_password
 
 from flasgger import swag_from
@@ -31,7 +31,7 @@ def register():
 
     err = validate_username(username) or validate_password(password)
     if err:
-        return api_error(err, 400)
+        return api_error_from_key(err)
 
     user = User(username=username)
     user.set_password(password)
@@ -41,7 +41,7 @@ def register():
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        return api_error("username already exists", 409)
+        return api_error_from_key("auth.usernameExists")
 
     return api_ok(data={"user": user.to_dict()}, message="user created", http_status=201)
 
@@ -59,11 +59,11 @@ def login():
     password = data.get("password") or ""
 
     if not username or not password:
-        return api_error("username and password are required", 400)
+        return api_error_from_key("auth.credentialsRequired")
 
     user = User.query.filter_by(username=username).first()
     if not user or not user.check_password(password):
-      return api_error("Invalid username or password", 401)
+      return api_error_from_key("auth.wrongUserInfo")
 
 
     access_token = create_access_token(identity=str(user.user_id))
@@ -113,7 +113,7 @@ def logout():
     user_id = int(get_jwt_identity())
 
     if not jti:
-        return api_error("invalid token payload", 401)
+        return api_error_from_key("auth.invalidTokenPayload")
 
     db.session.add(TokenBlocklist(jti=jti, token_type=token_type, user_id=user_id))
     db.session.commit()

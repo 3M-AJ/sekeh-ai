@@ -12,11 +12,11 @@ from ..models.workflow import WorkflowOperation
 
 
 class BillingConfigError(RuntimeError):
-    code = "BILLING_NOT_CONFIGURED"
+    error_key = "billing.notConfigured"
 
 
 class InsufficientCoinsError(RuntimeError):
-    code = "INSUFFICIENT_COINS"
+    error_key = "billing.insufficientCoins"
 
     def __init__(self, required_coins: int, balance_coins: int):
         super().__init__("Insufficient coins for job search")
@@ -25,7 +25,7 @@ class InsufficientCoinsError(RuntimeError):
 
 
 class PriceChangedError(RuntimeError):
-    code = "PRICE_CHANGED"
+    error_key = "billing.priceChanged"
 
     def __init__(self, billing_info: dict):
         super().__init__("Job search price has changed; please confirm the updated price")
@@ -325,7 +325,7 @@ def reconcile_expired_reservations(user_id: int | None = None) -> int:
                 op = db.session.get(WorkflowOperation, row.operation_id)
                 if op and op.status == "processing":
                     op.status = "failed"
-                    op.error_code = "RESERVATION_EXPIRED"
+                    op.error_code = "billing.reservationExpired"
                     op.error_message = "Operation expired before completion; reservation released."
                     op.finished_at = now
     if count:

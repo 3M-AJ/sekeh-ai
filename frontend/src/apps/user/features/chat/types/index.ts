@@ -89,7 +89,8 @@ export interface DraftBilling {
 	price_token?: string;
 	mode?: string;
 	configured?: boolean;
-	error_code?: string;
+	errorKey?: string;
+	errorCode?: number;
 	message?: string;
 }
 
@@ -180,6 +181,7 @@ export interface MessagesReturn {
 	latest_operation?: {
 		operation_id: number;
 		status: string;
+		/** Catalog errorKey (dotted), e.g. billing.insufficientCoins */
 		error_code?: string | null;
 		error_message?: string | null;
 	} | null;

@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 
 // Services
 import {
@@ -47,7 +46,6 @@ function buildPayloadErrors(formData: ResumeFormObject) {
 }
 
 export function useResumePage() {
-	const queryClient = useQueryClient();
 	const [formData, setFormData] = useState<ResumeFormObject>(emptyForm);
 	const [errors, setErrors] = useState<{ title?: string; content?: string }>(
 		{},
@@ -57,9 +55,9 @@ export function useResumePage() {
 	const [detailsMode, setDetailsMode] =
 		useState<ResumeDetailsMode>("view");
 
-	const { data, isLoading } = useCustomQuery({
-		key: ["resumes"],
-		func: resumeAPI.getResumes,
+	const { data, isLoading } = useCustomQuery(resumeAPI.getResumes, {
+		queryKey: ["resumes"],
+		suppressErrorToast: true,
 	});
 	const resumes = (data?.data ?? []) as ResumeItem[];
 
@@ -67,10 +65,10 @@ export function useResumePage() {
 		data: singleResume,
 		isLoading: isDetailLoading,
 		isFetching: isDetailFetching,
-	} = useCustomQuery({
-		key: ["single.resume", viewingId],
-		func: () => resumeAPI.getResumeById(viewingId ?? 0),
-		options: { enabled: !!viewingId },
+	} = useCustomQuery(() => resumeAPI.getResumeById(viewingId ?? 0), {
+		queryKey: ["single.resume", viewingId],
+		enabled: !!viewingId,
+		suppressErrorToast: true,
 	});
 
 	const detailResume = singleResume?.data ?? null;
@@ -126,9 +124,9 @@ export function useResumePage() {
 	const cancelDelete = () => setDetailsMode("view");
 
 	const createMutation = useCustomMutation(resumeAPI.createResume, {
-		onSuccess: async () => {
+		invalidateKeys: ["resumes"],
+		onSuccess: () => {
 			toast.success(i18n.t("toasts:resume.success.created"));
-			await queryClient.invalidateQueries({ queryKey: ["resumes"] });
 			closeCreate();
 		},
 	});
@@ -137,12 +135,9 @@ export function useResumePage() {
 		(vars: { id: number | string; form: ResumeFormObject }) =>
 			resumeAPI.updateResume(vars.id, vars.form),
 		{
-			onSuccess: async () => {
+			invalidateKeys: [["resumes"], ["single.resume", viewingId]],
+			onSuccess: () => {
 				toast.success(i18n.t("toasts:resume.success.updated"));
-				await queryClient.invalidateQueries({ queryKey: ["resumes"] });
-				await queryClient.invalidateQueries({
-					queryKey: ["single.resume", viewingId],
-				});
 				setErrors({});
 				setDetailsMode("view");
 			},
@@ -150,12 +145,17 @@ export function useResumePage() {
 	);
 
 	const deleteMutation = useCustomMutation(resumeAPI.deleteResume, {
-		onSuccess: async () => {
+		invalidateKeys: ["resumes"],
+		onSuccess: () => {
 			toast.success(i18n.t("toasts:resume.success.deleted"));
-			await queryClient.invalidateQueries({ queryKey: ["resumes"] });
 			closeDetails();
 		},
 	});
+
+	const downloadMutation = useCustomMutation(
+		(vars: { id: number | string; title: string }) =>
+			resumeAPI.downloadResumePdf(vars.id, vars.title),
+	);
 
 	const validate = !!(
 		sanitizeText(formData.title) && sanitizeText(formData.content)
@@ -191,6 +191,15 @@ export function useResumePage() {
 		deleteMutation.mutate(viewingId);
 	};
 
+	const handleDownload = (id: number | string, title: string) => {
+		if (downloadMutation.isPending) return;
+		downloadMutation.mutate({ id, title });
+	};
+
+	const downloadingId = downloadMutation.isPending
+		? (downloadMutation.variables?.id ?? null)
+		: null;
+
 	return {
 		formData,
 		errors,
@@ -198,6 +207,8 @@ export function useResumePage() {
 		isLoading,
 		validate,
 		handleChange,
+		handleDownload,
+		downloadingId,
 
 		isCreateOpen,
 		openCreate,

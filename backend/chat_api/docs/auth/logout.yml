@@ -21,3 +21,24 @@ responses:
           nullable: true
   401:
     description: Invalid token payload
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 401
+        error:
+          type: string
+          example: "Invalid token payload"
+        errorKey:
+          type: string
+          example: auth.invalidTokenPayload
+        errorCode:
+          type: integer
+          example: 1008
+        params:
+          type: object
+          additionalProperties: true
+          nullable: true
+        data:
+          nullable: true

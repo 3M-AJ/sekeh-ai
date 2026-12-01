@@ -8,10 +8,10 @@ export function useUsersPage() {
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(1);
 	const queryClient = useQueryClient();
-	const { data, isPending } = useCustomQuery({
-		key: ["adminUsers", search, page],
-		func: () => usersAPI.users({ q: search, page, per_page: 20 }),
-	});
+	const { data, isPending } = useCustomQuery(
+		() => usersAPI.users({ q: search, page, per_page: 20 }),
+		{ queryKey: ["adminUsers", search, page], suppressErrorToast: true },
+	);
 
 	const handleSearchChange = (value: string) => {
 		setPage(1);

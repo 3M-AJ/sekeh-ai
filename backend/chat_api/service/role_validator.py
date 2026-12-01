@@ -55,20 +55,20 @@ def require_admin_role():
     - اگر دسترسی معتبر باشد: (User, None)
     - اگر دسترسی غیرمعتبر باشد: (None, api_error_response)
     """
-    from ..utils.response_utils import api_error
+    from ..utils.response_utils import api_error_from_key
     
     # دریافت کاربر از token
     user = get_current_user_from_token()
     
     # بررسی وجود کاربر
     if not user:
-        return None, api_error("invalid user or token expired", http_status=401)
+        return None, api_error_from_key("auth.invalidUser")
     
     # بررسی رول ادمین از دیتابیس
     if not is_admin(user):
         current_app.logger.warning(
             f"Access denied: User {user.user_id} with role '{user.role}' tried to access admin resource"
         )
-        return None, api_error("access denied: admin role required", http_status=403)
+        return None, api_error_from_key("auth.adminRequired")
     
     return user, None

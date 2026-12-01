@@ -256,7 +256,9 @@ def test_direct_job_search_variants_validation_and_draft_concurrency(
             headers={**headers, "Idempotency-Key": f"js-bad-{hash(bad)}"},
         )
         assert r_bad.status_code == 400
-        assert r_bad.get_json()["code"] == "SEARCH_INPUT_REQUIRED"
+        assert r_bad.get_json()["errorKey"] == "jobsearch.inputRequired"
+        assert r_bad.get_json()["errorCode"] == 5008
+        assert "code" not in r_bad.get_json()
 
     assert deterministic_providers["calls"]["embed"] == []
 
@@ -296,7 +298,9 @@ def test_direct_job_search_variants_validation_and_draft_concurrency(
         headers={**headers, "Idempotency-Key": "js-again"},
     )
     assert r_again.status_code == 409
-    assert r_again.get_json()["code"] == "SEARCH_ALREADY_COMPLETED"
+    assert r_again.get_json()["errorKey"] == "jobsearch.alreadyCompleted"
+    assert r_again.get_json()["errorCode"] == 5001
+    assert "code" not in r_again.get_json()
 
     # 4b. Search without resume (job title only) -> rank_basis == 'search_relevance'
     c2 = client.post(
@@ -343,16 +347,20 @@ def test_direct_job_search_variants_validation_and_draft_concurrency(
         headers={**headers, "Idempotency-Key": "js-stale"},
     )
     assert r_stale.status_code == 409
-    assert r_stale.get_json()["code"] == "DRAFT_VERSION_CONFLICT"
+    assert r_stale.get_json()["errorKey"] == "jobsearch.draftVersionConflict"
+    assert r_stale.get_json()["errorCode"] == 5004
+    assert "code" not in r_stale.get_json()
 
-    # Simultaneous saved resume + resume_text -> 400 RESUME_INPUT_CONFLICT
+    # Simultaneous saved resume + resume_text -> 400 jobsearch.resumeInputConflict
     r_conflict = client.post(
         f"/api/chats/{c3}/messages",
         json={"action": "start", "draft_version": 2, "resume_text": "سابقه کار جداگانه در انبارداری و اداری"},
         headers={**headers, "Idempotency-Key": "js-conflict"},
     )
     assert r_conflict.status_code == 400
-    assert r_conflict.get_json()["code"] == "RESUME_INPUT_CONFLICT"
+    assert r_conflict.get_json()["errorKey"] == "jobsearch.resumeInputConflict"
+    assert r_conflict.get_json()["errorCode"] == 5005
+    assert "code" not in r_conflict.get_json()
 
     # Remove attachment -> version becomes 3, then send with resume_text
     p2 = client.patch(
@@ -420,7 +428,9 @@ def test_coin_billing_reserve_capture_release_idempotency_and_price_change(
         headers={**headers, "Idempotency-Key": "bill-unconf-s"},
     )
     assert r_unconf.status_code == 503
-    assert r_unconf.get_json()["code"] == "BILLING_NOT_CONFIGURED"
+    assert r_unconf.get_json()["errorKey"] == "billing.notConfigured"
+    assert r_unconf.get_json()["errorCode"] == 7001
+    assert "code" not in r_unconf.get_json()
 
     # 5b. Enable billing with cost=10
     app.config["BILLING_MODE"] = "enabled"
@@ -441,7 +451,9 @@ def test_coin_billing_reserve_capture_release_idempotency_and_price_change(
         headers={**headers, "Idempotency-Key": "bill-402"},
     )
     assert r_402.status_code == 402
-    assert r_402.get_json()["code"] == "INSUFFICIENT_COINS"
+    assert r_402.get_json()["errorKey"] == "billing.insufficientCoins"
+    assert r_402.get_json()["errorCode"] == 7003
+    assert "code" not in r_402.get_json()
     assert client.get(f"/api/chats/{c1}/messages", headers=headers).get_json()["data"]["messages"] == []
 
     # Credit 15 coins via internal fixture
@@ -456,7 +468,9 @@ def test_coin_billing_reserve_capture_release_idempotency_and_price_change(
         headers={**headers, "Idempotency-Key": "bill-price-chg"},
     )
     assert r_price.status_code == 409
-    assert r_price.get_json()["code"] == "PRICE_CHANGED"
+    assert r_price.get_json()["errorKey"] == "billing.priceChanged"
+    assert r_price.get_json()["errorCode"] == 7002
+    assert "code" not in r_price.get_json()
     price_token_v2 = r_price.get_json()["data"]["billing"]["price_token"]
 
     # Infrastructure failure releases reservation (balance stays 15)
@@ -502,7 +516,9 @@ def test_coin_billing_reserve_capture_release_idempotency_and_price_change(
         headers={**headers, "Idempotency-Key": "bill-ok-1"},
     )
     assert r_diff.status_code == 409
-    assert r_diff.get_json()["code"] == "IDEMPOTENCY_CONFLICT"
+    assert r_diff.get_json()["errorKey"] == "chat.idempotencyConflict"
+    assert r_diff.get_json()["errorCode"] == 3001
+    assert "code" not in r_diff.get_json()
 
     # Second chat using same wallet (balance 3 < cost 12) -> 402, never negative
     c2 = client.post(
@@ -576,9 +592,11 @@ def test_independent_mock_interview_manual_job_and_controls(
         headers={**headers, "Idempotency-Key": "iv-no-job"},
     )
     assert r_no_job.status_code == 400
-    assert r_no_job.get_json()["code"] == "INTERVIEW_JOB_REQUIRED"
+    assert r_no_job.get_json()["errorKey"] == "interview.jobRequired"
+    assert r_no_job.get_json()["errorCode"] == 6006
+    assert "code" not in r_no_job.get_json()
 
-    # Reject link-only manual job description -> 400 INVALID_MANUAL_JOB
+    # Reject link-only manual job description -> 400 interview.manualJobDescInvalid
     r_link = client.post(
         f"/api/chats/{c_id}/messages",
         json={
@@ -589,7 +607,9 @@ def test_independent_mock_interview_manual_job_and_controls(
         headers={**headers, "Idempotency-Key": "iv-link-only"},
     )
     assert r_link.status_code == 400
-    assert r_link.get_json()["code"] == "INVALID_MANUAL_JOB"
+    assert r_link.get_json()["errorKey"] == "interview.manualJobDescInvalid"
+    assert r_link.get_json()["errorCode"] == 6011
+    assert "code" not in r_link.get_json()
 
     # Start with manual job and NO resume (including prompt-injection attempt in description)
     r_start = client.post(
@@ -656,7 +676,9 @@ def test_independent_mock_interview_manual_job_and_controls(
         headers={**headers, "Idempotency-Key": "iv-stale"},
     )
     assert r_stale.status_code == 409
-    assert r_stale.get_json()["code"] == "STALE_QUESTION"
+    assert r_stale.get_json()["errorKey"] == "interview.staleQuestion"
+    assert r_stale.get_json()["errorCode"] == 6018
+    assert "code" not in r_stale.get_json()
 
     # Skip Q2 -> advances to Q3
     r_skip = client.post(
@@ -758,7 +780,9 @@ def test_shortcut_chain_provenance_deletion_and_auth_guards(
         headers={**headers_a, "Idempotency-Key": "iv-both"},
     )
     assert r_both.status_code == 400
-    assert r_both.get_json()["code"] == "JOB_INPUT_CONFLICT"
+    assert r_both.get_json()["errorKey"] == "interview.jobInputConflict"
+    assert r_both.get_json()["errorCode"] == 6005
+    assert "code" not in r_both.get_json()
 
     # Deleting source search chat MUST NOT delete or break interview chat
     assert client.delete(f"/api/chats/{js_chat_id}", headers=headers_a).status_code == 200

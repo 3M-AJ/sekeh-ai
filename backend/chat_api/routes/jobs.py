@@ -5,7 +5,7 @@ from sqlalchemy import or_
 from ..extensions import db
 from ..models.job import Job
 from ..utils.requirements_utils import normalize_requirements
-from ..utils.response_utils import api_ok, api_error
+from ..utils.response_utils import api_ok, api_error_from_key
 
 jobs_bp = Blueprint("jobs", __name__)
 
@@ -19,7 +19,7 @@ def list_jobs():
         page = max(int(request.args.get("page", 1)), 1)
         per_page = min(max(int(request.args.get("per_page", 15)), 1), 50)
     except ValueError:
-        return api_error("page and per_page must be integers", 400, code="INVALID_PAGINATION")
+        return api_error_from_key("validation.invalidPagination")
 
     query = db.session.query(Job)
     if q:
@@ -73,7 +73,7 @@ def get_job_preview(job_id):
     """Authorized single-job preview for Mock Interview draft reconstruction."""
     job = db.session.get(Job, job_id)
     if not job:
-        return api_error("job not found", 404, code="JOB_NOT_FOUND")
+        return api_error_from_key("jobsearch.jobNotFound")
 
     return api_ok(
         data={

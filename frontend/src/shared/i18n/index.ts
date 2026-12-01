@@ -36,6 +36,9 @@ export function mergeLocaleResources(
 			toasts: deepMerge(
 				...bundles.map((bundle) => bundle[locale]?.toasts),
 			),
+			errors: deepMerge(
+				...bundles.map((bundle) => bundle[locale]?.errors),
+			),
 		};
 	}
 
@@ -56,7 +59,7 @@ export function initI18n(...appResources: LocaleResources[]) {
 		lng: initialLocale,
 		fallbackLng: DEFAULT_LOCALE,
 		defaultNS: "common",
-		ns: ["common", "toasts"],
+		ns: ["common", "toasts", "errors"],
 		interpolation: {
 			escapeValue: false,
 		},

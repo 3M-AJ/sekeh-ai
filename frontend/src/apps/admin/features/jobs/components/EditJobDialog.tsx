@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { PenBoxIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +17,7 @@ import Input from "@/shared/components/ui/Input";
 // Hooks
 import { useDialogContext } from "@/app/contexts/useDialogContext";
 import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
+import { useCustomQuery } from "@/shared/hooks/useCustomQuery";
 import { cn } from "@/shared/lib/cn";
 import { fieldClassName } from "@/shared/components/ui/Input";
 
@@ -27,9 +27,9 @@ interface EditJobDialogProps {
 
 export default function EditJobDialog({ job }: EditJobDialogProps) {
 	const { t } = useTranslation("common");
-	const queryClient = useQueryClient();
 	const { closeDialog } = useDialogContext();
 
+	const [shouldLoad, setShouldLoad] = useState(false);
 	const [form, setForm] = useState({
 		job_title: job.job_title ?? "",
 		company_name: job.company_name ?? "",
@@ -41,19 +41,22 @@ export default function EditJobDialog({ job }: EditJobDialogProps) {
 			: "",
 		raw_text: "",
 	});
-	const [loadedRawText, setLoadedRawText] = useState(false);
 
-	async function loadFullJob() {
-		if (loadedRawText) return;
-		const res = await jobsAPI.job(job.job_id);
-		setForm((prev) => ({ ...prev, raw_text: res.data.raw_text }));
-		setLoadedRawText(true);
-	}
+	const { data: fullJob } = useCustomQuery(() => jobsAPI.job(job.job_id), {
+		queryKey: ["adminJob", job.job_id],
+		enabled: shouldLoad,
+		suppressErrorToast: true,
+	});
+
+	useEffect(() => {
+		if (!fullJob?.data) return;
+		setForm((prev) => ({ ...prev, raw_text: fullJob.data.raw_text }));
+	}, [fullJob?.data]);
 
 	const { mutate, isPending } = useCustomMutation(jobsAPI.updateJob, {
+		invalidateKeys: ["adminJobs"],
 		onSuccess: () => {
 			closeDialog();
-			queryClient.invalidateQueries({ queryKey: ["adminJobs"] });
 		},
 	});
 
@@ -82,7 +85,7 @@ export default function EditJobDialog({ job }: EditJobDialogProps) {
 				<DialogIconTrigger
 					label={t("admin.editJobTitle")}
 					icon={<PenBoxIcon />}
-					onClick={loadFullJob}
+					onClick={() => setShouldLoad(true)}
 				/>
 			}
 			title={t("admin.editJobTitle")}

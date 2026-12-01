@@ -19,7 +19,9 @@ from .qom_llm import qom_chat
 
 
 class SearchInfrastructureError(RuntimeError):
-    code = "SEARCH_INFRASTRUCTURE_ERROR"
+    def __init__(self, message: str, *, error_key: str = "jobsearch.infrastructureError"):
+        super().__init__(message)
+        self.error_key = error_key
 
 
 SEARCH_SUMMARY_SYSTEM = """
@@ -180,7 +182,10 @@ def execute_job_search(
     try:
         db_jobs = Job.query.filter(Job.embedding.isnot(None)).all()
     except Exception as exc:
-        raise SearchInfrastructureError("Failed to query job catalog") from exc
+        raise SearchInfrastructureError(
+            "Failed to query job catalog",
+            error_key="jobsearch.catalogQueryFailed",
+        ) from exc
 
     valid_rows = []
     for j in db_jobs:
@@ -211,11 +216,17 @@ def execute_job_search(
     try:
         raw_query_vec = get_embedding(combined_query, task_type="RETRIEVAL_QUERY")
     except Exception as exc:
-        raise SearchInfrastructureError("Embedding service unavailable") from exc
+        raise SearchInfrastructureError(
+            "Embedding service unavailable",
+            error_key="jobsearch.embeddingUnavailable",
+        ) from exc
 
     query_vec = _coerce_valid_vector(raw_query_vec, expected_dim)
     if query_vec is None:
-        raise SearchInfrastructureError("Embedding vector invalid or dimension mismatch")
+        raise SearchInfrastructureError(
+            "Embedding vector invalid or dimension mismatch",
+            error_key="jobsearch.embeddingInvalid",
+        )
 
     if not valid_rows:
         return {
@@ -282,7 +293,10 @@ def execute_job_search(
             max_tokens=1100,
         )
         if not summary_text or not summary_text.strip():
-            raise RuntimeError("Empty summary")
+            raise SearchInfrastructureError(
+                "Empty summary",
+                error_key="jobsearch.emptySummary",
+            )
     except Exception:
         summarizer_fallback = True
         summary_text = _fallback_summary_text(cards, rank_basis)

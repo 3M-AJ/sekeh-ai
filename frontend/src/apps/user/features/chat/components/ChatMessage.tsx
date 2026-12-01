@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import {
@@ -14,7 +14,6 @@ import {
 	X,
 } from "lucide-react";
 import { useNavigate } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 // Types
@@ -35,6 +34,9 @@ import {
 	chatAPI,
 	createIdempotencyKey,
 } from "@/apps/user/features/chat/service/chatService";
+
+// Hooks
+import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
 
 // Utils
 import { formatDate } from "@/shared/lib/date";
@@ -83,48 +85,41 @@ function MessageStatusView({ status }: MessageStatusProps) {
 function ResumeReadyCard({ card }: { card: ResumeCardPayload }) {
 	const { t } = useTranslation("common");
 	const navigate = useNavigate();
-	const queryClient = useQueryClient();
-	const [downloading, setDownloading] = useState(false);
-	const [creatingSearch, setCreatingSearch] = useState(false);
 	const searchKeyRef = useRef<string | null>(null);
 
-	async function handleDownload() {
+	const downloadMutation = useCustomMutation(
+		() => resumeAPI.downloadResumePdf(card.resume_id, card.title),
+	);
+
+	const searchMutation = useCustomMutation(
+		(idemKey: string) =>
+			chatAPI.newChat(
+				{ mode: "job_search", resume_id: card.resume_id },
+				idemKey,
+			),
+		{
+			invalidateKeys: ["chatHistory"],
+			onSuccess: (res) => {
+				searchKeyRef.current = null;
+				navigate(`/chats/${res.data.chat.chat_id}`);
+			},
+		},
+	);
+
+	const downloading = downloadMutation.isPending;
+	const creatingSearch = searchMutation.isPending;
+
+	function handleDownload() {
 		if (downloading) return;
-		setDownloading(true);
-		try {
-			await resumeAPI.downloadResumePdf(card.resume_id, card.title);
-		} catch {
-			toast.error(
-				t("resume.downloadFailed", { defaultValue: "دانلود فایل PDF رزومه با خطا مواجه شد." }),
-			);
-		} finally {
-			setDownloading(false);
-		}
+		downloadMutation.mutate();
 	}
 
-	async function handleSearchShortcut() {
+	function handleSearchShortcut() {
 		if (creatingSearch) return;
-		setCreatingSearch(true);
 		const key =
 			searchKeyRef.current ?? createIdempotencyKey(`js-res-${card.resume_id}`);
 		searchKeyRef.current = key;
-		try {
-			const res = await chatAPI.newChat(
-				{ mode: "job_search", resume_id: card.resume_id },
-				key,
-			);
-			searchKeyRef.current = null;
-			await queryClient.invalidateQueries({ queryKey: ["chatHistory"] });
-			navigate(`/chats/${res.data.chat.chat_id}`);
-		} catch {
-			toast.error(
-				t("resume.searchShortcutFailed", {
-					defaultValue: "ایجاد چت جستجوی شغل با این رزومه با خطا مواجه شد.",
-				}),
-			);
-		} finally {
-			setCreatingSearch(false);
-		}
+		searchMutation.mutate(key);
 	}
 
 	return (
