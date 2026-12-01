@@ -1,15 +1,15 @@
 import {
-	BriefcaseBusiness,
 	Download,
+	Eye,
 	FileText,
 	LoaderCircle,
-	Pencil,
 	Plus,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 // Components
 import ResumeForm from "@/apps/user/features/resume/components/ResumeForm";
+import ResumeDetailsDialog from "@/apps/user/features/resume/components/ResumeDetailsDialog";
 import DeleteDialog from "@/apps/user/features/resume/components/DeleteResumeDialog";
 import PageTitle from "@/shared/components/layout/PageTitle";
 import Section from "@/shared/components/layout/Section";
@@ -20,28 +20,38 @@ import { ResumeListSkeleton } from "@/shared/components/feedback/Skeleton";
 
 // Hooks
 import { useResumePage } from "@/apps/user/features/resume/hooks/useResumePage";
+import { cn } from "@/shared/lib/cn";
 
 export default function ResumePage() {
 	const { t } = useTranslation("common");
 	const {
 		formData,
-		editingId,
 		errors,
-		isOpen,
-		closeDialog,
-		openDialog,
 		resumes,
 		isLoading,
-		isSinglePending,
-		setEditingId,
 		validate,
 		handleChange,
-		handleSubmit,
 		handleDownload,
-		handleSearchWithResume,
 		downloadingId,
-		searchingId,
-		isPending,
+		isCreateOpen,
+		openCreate,
+		closeCreate,
+		handleCreateSubmit,
+		isCreatePending,
+		viewingId,
+		detailsMode,
+		detailResume,
+		isDetailPending,
+		openDetails,
+		closeDetails,
+		startEdit,
+		cancelEdit,
+		requestDelete,
+		cancelDelete,
+		confirmDelete,
+		handleEditSubmit,
+		isUpdatePending,
+		isDeletePending,
 	} = useResumePage();
 
 	return (
@@ -56,7 +66,7 @@ export default function ResumePage() {
 				}
 				header={
 					<GrowableButton
-						onClick={openDialog}
+						onClick={openCreate}
 						label={t("resume.add")}
 						icon={
 							<Plus
@@ -71,92 +81,98 @@ export default function ResumePage() {
 				) : resumes.length === 0 ? (
 					<EmptyState message={t("resume.empty")} icon={FileText} />
 				) : (
-					<div className="flex flex-col gap-3">
-						{resumes.map((resume) => (
-							<div
-								key={resume.id}
-								className="flex flex-col gap-3 rounded-lg border border-border bg-background p-4">
-								<div>
-									<p className="font-semibold text-primary-text">
-										{resume.title}
-									</p>
-									<p className="mt-1 line-clamp-3 text-sm text-text-muted">
-										{resume.content}
-									</p>
-								</div>
+					<div className="flex flex-col gap-2">
+						{resumes.map((resume) => {
+							const isDownloading = downloadingId === resume.id;
+							const cardBusy = isDownloading;
 
-								<div className="flex flex-wrap gap-2">
-									<Button
-										type="button"
-										variant="primary"
-										size="sm"
-										onClick={() => handleSearchWithResume(Number(resume.id))}
-										disabled={searchingId === Number(resume.id)}>
-										{searchingId === Number(resume.id) ? (
-											<LoaderCircle className="size-4 animate-spin" />
-										) : (
-											<>
-												<BriefcaseBusiness className="size-4" />
-												<span>
-													{t("resume.searchWithResume", {
-														defaultValue: "جستجوی شغل با این رزومه",
-													})}
-												</span>
-											</>
-										)}
-									</Button>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() => handleDownload(resume.id, resume.title)}
-										disabled={downloadingId === resume.id}>
-										{downloadingId === resume.id ? (
-											<LoaderCircle className="size-4 animate-spin" />
-										) : (
-											<>
+							return (
+								<div
+									key={resume.id}
+									className={cn(
+										"flex flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2.5 transition-opacity",
+										cardBusy && "pointer-events-none opacity-60",
+									)}>
+									<div className="min-w-0">
+										<p className="truncate font-semibold text-primary-text">
+											{resume.title}
+										</p>
+										<p className="mt-0.5 line-clamp-2 text-sm text-text-muted">
+											{resume.content}
+										</p>
+									</div>
+
+									<div className="flex flex-wrap items-center gap-1.5">
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											onClick={() =>
+												handleDownload(resume.id, resume.title)
+											}
+											disabled={cardBusy}
+											aria-busy={isDownloading}>
+											{isDownloading ? (
+												<LoaderCircle className="size-4 animate-spin" />
+											) : (
 												<Download className="size-4" />
-												<span>
-													{t("resume.downloadPdf", {
-														defaultValue: "دانلود PDF",
-													})}
-												</span>
-											</>
-										)}
-									</Button>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() => setEditingId(resume.id)}
-										disabled={isSinglePending}>
-										{!isSinglePending ? (
-											<>
-												<Pencil className="size-4" />
-												<span>{t("resume.edit")}</span>
-											</>
-										) : (
-											<LoaderCircle className="size-5 animate-spin" />
-										)}
-									</Button>
-									<DeleteDialog id={resume.id} />
+											)}
+											<span>{t("resume.downloadPdf")}</span>
+										</Button>
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											onClick={() => openDetails(resume.id)}
+											disabled={cardBusy}>
+											<Eye className="size-4" />
+											<span>{t("resume.viewDetails")}</span>
+										</Button>
+										<DeleteDialog id={resume.id} disabled={cardBusy} />
+									</div>
 								</div>
-							</div>
-						))}
+							);
+						})}
 					</div>
 				)}
 			</Section>
 
 			<ResumeForm
-				open={isOpen}
-				onClose={closeDialog}
-				editingId={editingId}
+				open={isCreateOpen}
+				onClose={closeCreate}
 				formData={formData}
 				onChange={handleChange}
-				onSubmit={handleSubmit}
+				onSubmit={handleCreateSubmit}
 				validate={validate}
-				isPending={isPending}
+				isPending={isCreatePending}
 				errors={errors}
+			/>
+
+			<ResumeDetailsDialog
+				open={viewingId !== null}
+				onClose={closeDetails}
+				mode={detailsMode}
+				resume={detailResume}
+				isLoading={isDetailPending}
+				formData={formData}
+				onChange={handleChange}
+				onSubmit={handleEditSubmit}
+				validate={validate}
+				errors={errors}
+				isSaving={isUpdatePending}
+				isDeleting={isDeletePending}
+				isDownloading={
+					viewingId !== null && downloadingId === viewingId
+				}
+				onStartEdit={startEdit}
+				onCancelEdit={cancelEdit}
+				onRequestDelete={requestDelete}
+				onCancelDelete={cancelDelete}
+				onConfirmDelete={confirmDelete}
+				onDownload={() => {
+					if (!detailResume) return;
+					handleDownload(detailResume.id, detailResume.title);
+				}}
 			/>
 		</>
 	);

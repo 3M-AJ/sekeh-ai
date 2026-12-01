@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useState, type FormEvent } from "react";
 
 // Services
 import {
@@ -7,10 +6,6 @@ import {
 	type ResumeFormObject,
 	type ResumeItem,
 } from "@/apps/user/features/resume/service/resumeService";
-import {
-	chatAPI,
-	createIdempotencyKey,
-} from "@/apps/user/features/chat/service/chatService";
 
 // Hooks
 import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
@@ -21,90 +16,145 @@ import { getRequiredError, sanitizeText } from "@/shared/lib/formValidation";
 import { toast } from "@/shared/lib/toast";
 import i18n from "@/shared/i18n";
 
+export type ResumeDetailsMode = "view" | "edit" | "confirmDelete";
+
 const emptyForm: ResumeFormObject = {
 	title: "",
 	content: "",
 };
 
+function buildPayloadErrors(formData: ResumeFormObject) {
+	const payload = {
+		title: sanitizeText(formData.title),
+		content: sanitizeText(formData.content),
+	};
+	const nextErrors: { title?: string; content?: string } = {};
+	if (!payload.title)
+		nextErrors.title = getRequiredError(
+			formData.title,
+			i18n.t("resume.titleFieldName"),
+		);
+	if (!payload.content)
+		nextErrors.content = getRequiredError(
+			formData.content,
+			i18n.t("resume.contentFieldName"),
+		);
+	if (payload.title.length > 80) nextErrors.title = i18n.t("resume.titleMax");
+	if (payload.content.length > 4000)
+		nextErrors.content = i18n.t("resume.contentMax");
+	return { payload, nextErrors };
+}
+
 export function useResumePage() {
-	const navigate = useNavigate();
 	const [formData, setFormData] = useState<ResumeFormObject>(emptyForm);
-	const [editingId, setEditingId] = useState<number | string | null>(null);
 	const [errors, setErrors] = useState<{ title?: string; content?: string }>(
 		{},
 	);
-	const [isOpen, setIsOpen] = useState(false);
-	const searchKeyRef = useRef<Record<string, string>>({});
+	const [isCreateOpen, setIsCreateOpen] = useState(false);
+	const [viewingId, setViewingId] = useState<number | string | null>(null);
+	const [detailsMode, setDetailsMode] =
+		useState<ResumeDetailsMode>("view");
 
 	const { data, isLoading } = useCustomQuery(resumeAPI.getResumes, {
 		queryKey: ["resumes"],
 		suppressErrorToast: true,
 	});
 	const resumes = (data?.data ?? []) as ResumeItem[];
-	const { data: singleResume, isLoading: isSinglePending } = useCustomQuery(
-		() => resumeAPI.getResumeById(editingId ?? 0),
-		{
-			queryKey: ["single.resume", editingId],
-			enabled: !!editingId,
-			suppressErrorToast: true,
-		},
-	);
 
-	const openDialog = () => {
+	const {
+		data: singleResume,
+		isLoading: isDetailLoading,
+		isFetching: isDetailFetching,
+	} = useCustomQuery(() => resumeAPI.getResumeById(viewingId ?? 0), {
+		queryKey: ["single.resume", viewingId],
+		enabled: !!viewingId,
+		suppressErrorToast: true,
+	});
+
+	const detailResume = singleResume?.data ?? null;
+	const isDetailPending =
+		!!viewingId && (isDetailLoading || (isDetailFetching && !detailResume));
+
+	const openCreate = () => {
+		setViewingId(null);
+		setDetailsMode("view");
 		setErrors({});
-		setIsOpen(true);
+		setFormData(emptyForm);
+		setIsCreateOpen(true);
 	};
 
-	const closeDialog = () => {
-		setIsOpen(false);
-		setEditingId(null);
+	const closeCreate = () => {
+		setIsCreateOpen(false);
 		setErrors({});
 		setFormData(emptyForm);
 	};
 
-	useEffect(() => {
-		if (!singleResume || !editingId) return;
+	const openDetails = (id: number | string) => {
+		setIsCreateOpen(false);
+		setErrors({});
+		setFormData(emptyForm);
+		setDetailsMode("view");
+		setViewingId(id);
+	};
+
+	const closeDetails = () => {
+		setViewingId(null);
+		setDetailsMode("view");
+		setErrors({});
+		setFormData(emptyForm);
+	};
+
+	const startEdit = () => {
+		if (!detailResume) return;
 		setFormData({
-			title: singleResume.data.title,
-			content: singleResume.data.content,
+			title: detailResume.title,
+			content: detailResume.content,
 		});
-		setIsOpen(true);
-	}, [singleResume, editingId]);
+		setErrors({});
+		setDetailsMode("edit");
+	};
+
+	const cancelEdit = () => {
+		setErrors({});
+		setFormData(emptyForm);
+		setDetailsMode("view");
+	};
+
+	const requestDelete = () => setDetailsMode("confirmDelete");
+	const cancelDelete = () => setDetailsMode("view");
 
 	const createMutation = useCustomMutation(resumeAPI.createResume, {
 		invalidateKeys: ["resumes"],
 		onSuccess: () => {
 			toast.success(i18n.t("toasts:resume.success.created"));
-			closeDialog();
+			closeCreate();
 		},
 	});
+
 	const updateMutation = useCustomMutation(
 		(vars: { id: number | string; form: ResumeFormObject }) =>
 			resumeAPI.updateResume(vars.id, vars.form),
 		{
-			invalidateKeys: ["resumes"],
+			invalidateKeys: [["resumes"], ["single.resume", viewingId]],
 			onSuccess: () => {
 				toast.success(i18n.t("toasts:resume.success.updated"));
-				closeDialog();
+				setErrors({});
+				setDetailsMode("view");
 			},
 		},
 	);
+
+	const deleteMutation = useCustomMutation(resumeAPI.deleteResume, {
+		invalidateKeys: ["resumes"],
+		onSuccess: () => {
+			toast.success(i18n.t("toasts:resume.success.deleted"));
+			closeDetails();
+		},
+	});
 
 	const downloadMutation = useCustomMutation(
 		(vars: { id: number | string; title: string }) =>
 			resumeAPI.downloadResumePdf(vars.id, vars.title),
-	);
-
-	const searchWithResumeMutation = useCustomMutation(
-		(vars: { id: number; idemKey: string }) =>
-			chatAPI.newChat({ mode: "job_search", resume_id: vars.id }, vars.idemKey),
-		{
-			invalidateKeys: ["chatHistory"],
-			onSuccess: (res, variables) => {
-				delete searchKeyRef.current[String(variables.id)];
-				navigate(`/chats/${res.data.chat.chat_id}`);
-			},
-		},
 	);
 
 	const validate = !!(
@@ -119,34 +169,26 @@ export function useResumePage() {
 		setErrors((current) => ({ ...current, [key]: undefined }));
 	};
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+	const handleCreateSubmit = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		const payload = {
-			title: sanitizeText(formData.title),
-			content: sanitizeText(formData.content),
-		};
-		const nextErrors: { title?: string; content?: string } = {};
-		if (!payload.title)
-			nextErrors.title = getRequiredError(
-				formData.title,
-				i18n.t("resume.titleFieldName"),
-			);
-		if (!payload.content)
-			nextErrors.content = getRequiredError(
-				formData.content,
-				i18n.t("resume.contentFieldName"),
-			);
-		if (payload.title.length > 80)
-			nextErrors.title = i18n.t("resume.titleMax");
-		if (payload.content.length > 4000)
-			nextErrors.content = i18n.t("resume.contentMax");
+		const { payload, nextErrors } = buildPayloadErrors(formData);
 		setErrors(nextErrors);
 		if (Object.keys(nextErrors).length > 0) return;
-		if (editingId !== null) {
-			updateMutation.mutate({ id: editingId, form: payload });
-			return;
-		}
 		createMutation.mutate(payload);
+	};
+
+	const handleEditSubmit = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (viewingId === null) return;
+		const { payload, nextErrors } = buildPayloadErrors(formData);
+		setErrors(nextErrors);
+		if (Object.keys(nextErrors).length > 0) return;
+		updateMutation.mutate({ id: viewingId, form: payload });
+	};
+
+	const confirmDelete = () => {
+		if (viewingId === null) return;
+		deleteMutation.mutate(viewingId);
 	};
 
 	const handleDownload = (id: number | string, title: string) => {
@@ -154,40 +196,39 @@ export function useResumePage() {
 		downloadMutation.mutate({ id, title });
 	};
 
-	const handleSearchWithResume = (id: number) => {
-		if (searchWithResumeMutation.isPending) return;
-		const mapKey = String(id);
-		const idemKey =
-			searchKeyRef.current[mapKey] ?? createIdempotencyKey(`js-res-${id}`);
-		searchKeyRef.current[mapKey] = idemKey;
-		searchWithResumeMutation.mutate({ id, idemKey });
-	};
-
 	const downloadingId = downloadMutation.isPending
-		? downloadMutation.variables?.id ?? null
-		: null;
-	const searchingId = searchWithResumeMutation.isPending
-		? searchWithResumeMutation.variables?.id ?? null
+		? (downloadMutation.variables?.id ?? null)
 		: null;
 
 	return {
 		formData,
-		editingId,
 		errors,
-		isOpen,
-		closeDialog,
-		openDialog,
 		resumes,
 		isLoading,
-		isSinglePending,
-		setEditingId,
 		validate,
 		handleChange,
-		handleSubmit,
 		handleDownload,
-		handleSearchWithResume,
 		downloadingId,
-		searchingId,
-		isPending: createMutation.isPending || updateMutation.isPending,
+
+		isCreateOpen,
+		openCreate,
+		closeCreate,
+		handleCreateSubmit,
+		isCreatePending: createMutation.isPending,
+
+		viewingId,
+		detailsMode,
+		detailResume,
+		isDetailPending,
+		openDetails,
+		closeDetails,
+		startEdit,
+		cancelEdit,
+		requestDelete,
+		cancelDelete,
+		confirmDelete,
+		handleEditSubmit,
+		isUpdatePending: updateMutation.isPending,
+		isDeletePending: deleteMutation.isPending,
 	};
 }

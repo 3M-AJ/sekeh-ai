@@ -74,6 +74,7 @@ def list_resumes():
             {
                 "id": resume.id,
                 "title": resume.title,
+                "content": resume.content,
                 "created_at": resume.created_at.isoformat(),
                 "updated_at": resume.updated_at.isoformat()
             }

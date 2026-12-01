@@ -23,6 +23,9 @@ responses:
               title:
                 type: string
                 example: "رزومه برنامه نویس بک اند"
+              content:
+                type: string
+                example: "توسعه‌دهنده بک‌اند با تجربه در Flask و PostgreSQL..."
               created_at:
                 type: string
                 example: "2026-05-08T15:00:00"

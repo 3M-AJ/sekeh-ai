@@ -38,15 +38,48 @@ def test_legacy_general_chat_resume_crud_and_swagger_routes(
     assert "meta" in event_names and "done" in event_names
 
     # Legacy Resume CRUD
+    resume_payload = {
+        "title": "رزومه تست",
+        "content": "۳ سال سابقه کار در پشتیبانی و هماهنگی جلسات",
+    }
     r_res = client.post(
         "/api/resumes",
-        json={"title": "رزومه تست", "content": "۳ سال سابقه کار در پشتیبانی و هماهنگی جلسات"},
+        json=resume_payload,
         headers=headers,
     )
     assert r_res.status_code == 201
     rid = r_res.get_json()["data"]["id"]
-    assert client.get("/api/resumes", headers=headers).status_code == 200
-    assert client.get(f"/api/resumes/{rid}", headers=headers).status_code == 200
+    r_list = client.get("/api/resumes", headers=headers)
+    assert r_list.status_code == 200
+    listed = r_list.get_json()["data"]
+    assert isinstance(listed, list) and len(listed) >= 1
+    match = next(item for item in listed if item["id"] == rid)
+    assert match["title"] == resume_payload["title"]
+    assert match["content"] == resume_payload["content"]
+    assert "created_at" in match and "updated_at" in match
+    r_detail = client.get(f"/api/resumes/{rid}", headers=headers)
+    assert r_detail.status_code == 200
+    detail = r_detail.get_json()["data"]
+    assert detail["id"] == rid
+    assert detail["content"] == resume_payload["content"]
+
+    updated_payload = {
+        "title": "رزومه به‌روز",
+        "content": "۴ سال سابقه کار در پشتیبانی، هماهنگی جلسات و مستندسازی",
+    }
+    r_update = client.put(
+        f"/api/resumes/{rid}",
+        json=updated_payload,
+        headers=headers,
+    )
+    assert r_update.status_code == 200
+    updated = r_update.get_json()["data"]
+    assert updated["title"] == updated_payload["title"]
+    assert updated["content"] == updated_payload["content"]
+    listed_after = client.get("/api/resumes", headers=headers).get_json()["data"]
+    match_after = next(item for item in listed_after if item["id"] == rid)
+    assert match_after["title"] == updated_payload["title"]
+    assert match_after["content"] == updated_payload["content"]
 
     # Verify actual url_map contains all documented endpoints
     rules = {rule.rule for rule in app.url_map.iter_rules()}

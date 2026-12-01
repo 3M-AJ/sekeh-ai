@@ -14,7 +14,6 @@ import { cn } from "@/shared/lib/cn";
 interface Props {
 	open: boolean;
 	onClose: () => void;
-	editingId: number | string | null;
 	formData: ResumeFormObject;
 	onChange: <K extends keyof ResumeFormObject>(
 		key: K,
@@ -32,7 +31,6 @@ interface Props {
 export default function ResumeForm({
 	open,
 	onClose,
-	editingId,
 	formData,
 	onChange,
 	onSubmit,
@@ -47,13 +45,14 @@ export default function ResumeForm({
 			open={open}
 			onClose={onClose}
 			variant="fullscreen"
-			title={editingId ? t("resume.editTitle") : t("resume.createTitle")}
+			title={t("resume.createTitle")}
 			footer={
 				<>
 					<Button
 						type="button"
 						variant="outline"
 						onClick={onClose}
+						disabled={isPending}
 						className="rounded-md">
 						{t("actions.back")}
 					</Button>
@@ -67,16 +66,17 @@ export default function ResumeForm({
 						) : (
 							<SendHorizonal className="size-4" />
 						)}
-						<span>
-							{editingId ? t("resume.submitEdit") : t("resume.submitCreate")}
-						</span>
+						<span>{t("resume.submitCreate")}</span>
 					</Button>
 				</>
 			}>
 			<form
 				id="resume-form"
 				onSubmit={onSubmit}
-				className="flex flex-col gap-6">
+				className={cn(
+					"flex flex-col gap-6",
+					isPending && "pointer-events-none opacity-60",
+				)}>
 				<Input
 					label={t("resume.titleLabel")}
 					value={formData.title}
@@ -84,6 +84,7 @@ export default function ResumeForm({
 					maxLength={80}
 					placeholder={t("resume.titlePlaceholder")}
 					error={errors?.title}
+					disabled={isPending}
 				/>
 
 				<div className="flex flex-col gap-2">
@@ -97,6 +98,7 @@ export default function ResumeForm({
 						maxLength={4000}
 						placeholder={t("resume.contentPlaceholder")}
 						aria-invalid={Boolean(errors?.content)}
+						disabled={isPending}
 						className={cn(
 							fieldClassName,
 							"h-auto resize-y py-2",
