@@ -306,7 +306,7 @@ export default function ChatPage() {
 										</Button>
 										<Button
 											type="button"
-											variant={manualJobMode ? "primary" : "outline"}
+											variant={manualJobMode ? "default" : "outline"}
 											size="sm"
 											onClick={() => {
 												setManualJobMode((v) => !v);
@@ -320,7 +320,7 @@ export default function ChatPage() {
 								{!resumeAttachment ? (
 									<Button
 										type="button"
-										variant={showResumeTextBox ? "primary" : "outline"}
+										variant={showResumeTextBox ? "default" : "outline"}
 										size="sm"
 										onClick={() => setShowResumeTextBox((v) => !v)}>
 										<FileText className="size-4" />

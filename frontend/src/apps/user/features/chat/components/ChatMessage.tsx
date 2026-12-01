@@ -151,7 +151,7 @@ function ResumeReadyCard({ card }: { card: ResumeCardPayload }) {
 				</Button>
 				<Button
 					type="button"
-					variant="primary"
+					variant="default"
 					size="sm"
 					disabled={creatingSearch}
 					onClick={() => void handleSearchShortcut()}>
@@ -298,7 +298,7 @@ function AssistantMessage({
 							<div className="flex justify-end">
 								<Button
 									type="button"
-									variant="primary"
+									variant="default"
 									size="sm"
 									disabled={isBusy}
 									onClick={onConfirmResume}>
