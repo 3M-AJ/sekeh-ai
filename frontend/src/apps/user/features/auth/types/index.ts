@@ -21,6 +21,8 @@ export interface RequestOtpPayload {
 export interface RequestOtpReturn {
 	email: string;
 	dev_otp?: string;
+	signup_token?: string;
+	otp_skipped?: boolean;
 }
 
 export interface VerifyOtpPayload {

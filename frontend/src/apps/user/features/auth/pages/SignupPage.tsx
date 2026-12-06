@@ -10,8 +10,16 @@ import { useSignupPage } from "@/apps/user/features/auth/hooks/useSignupPage";
 
 export default function SignupPage() {
 	const { t } = useTranslation("common");
-	const { step, stepIndex, isPending, emailStep, otpStep, passwordStep } =
-		useSignupPage();
+	const {
+		step,
+		stepIndex,
+		totalSteps,
+		skipOtp,
+		isPending,
+		emailStep,
+		otpStep,
+		passwordStep,
+	} = useSignupPage();
 
 	const titleKey =
 		step === "email"
@@ -21,7 +29,9 @@ export default function SignupPage() {
 				: "auth.signup.passwordTitle";
 	const subtitleKey =
 		step === "email"
-			? "auth.signup.emailSubtitle"
+			? skipOtp
+				? "auth.signup.emailSubtitleSkipOtp"
+				: "auth.signup.emailSubtitle"
 			: step === "otp"
 				? "auth.signup.otpSubtitle"
 				: "auth.signup.passwordSubtitle";
@@ -34,8 +44,12 @@ export default function SignupPage() {
 	const primaryLabel =
 		step === "email"
 			? isPending
-				? t("auth.signup.sendingCode")
-				: t("auth.signup.sendCode")
+				? skipOtp
+					? t("auth.signup.continuing")
+					: t("auth.signup.sendingCode")
+				: skipOtp
+					? t("auth.signup.continue")
+					: t("auth.signup.sendCode")
 			: isPending
 				? t("auth.signup.submitting")
 				: t("auth.signup.submit");
@@ -46,7 +60,7 @@ export default function SignupPage() {
 				<p className="text-xs font-semibold uppercase tracking-[0.16em] text-text-muted">
 					{t("auth.signup.stepIndicator", {
 						current: stepIndex,
-						total: 3,
+						total: totalSteps,
 					})}
 				</p>
 				<h1 className="text-4xl font-bold text-primary-text">{t(titleKey)}</h1>
