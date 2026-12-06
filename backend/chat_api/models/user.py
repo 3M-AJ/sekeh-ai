@@ -8,44 +8,37 @@ class User(db.Model):
 
     user_id = db.Column(db.Integer, primary_key=True)
 
-    username = db.Column(
-        db.String(255),
-        unique=True,
-        nullable=False,
-        index=True
-    )
-
     email = db.Column(
         db.String(255),
         unique=True,
-        nullable=True,
-        index=True
+        nullable=False,
+        index=True,
     )
 
     phone_number = db.Column(
         db.String(20),
         unique=True,
         nullable=True,
-        index=True
+        index=True,
     )
 
     password_hash = db.Column(
         db.String(255),
-        nullable=False
+        nullable=False,
     )
 
     role = db.Column(
         db.String(20),
         nullable=False,
         default="user",
-        index=True
+        index=True,
     )
 
     created_at = db.Column(
         db.DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
-        index=True
+        index=True,
     )
 
     updated_at = db.Column(
@@ -53,13 +46,13 @@ class User(db.Model):
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
-        index=True
+        index=True,
     )
 
     chats = db.relationship(
         "Chat",
         back_populates="user",
-        cascade="all, delete-orphan"
+        cascade="all, delete-orphan",
     )
 
     wallet = db.relationship(
@@ -96,12 +89,11 @@ class User(db.Model):
     def to_dict(self):
         return {
             "user_id": self.user_id,
-            "username": self.username,
             "email": self.email,
             "phone_number": self.phone_number,
             "role": self.role,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
 
     def set_password(self, password):

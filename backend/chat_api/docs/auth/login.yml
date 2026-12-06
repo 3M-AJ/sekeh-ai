@@ -2,7 +2,7 @@ Login user
 ---
 tags:
   - Auth
-summary: Authenticate user and return JWT tokens
+summary: Authenticate user with email and password and return JWT tokens
 consumes:
   - application/json
 parameters:
@@ -12,12 +12,12 @@ parameters:
     schema:
       type: object
       required:
-        - username
+        - email
         - password
       properties:
-        username:
+        email:
           type: string
-          example: johndoe
+          example: user@example.com
         password:
           type: string
           example: strongPassword123
@@ -45,48 +45,6 @@ responses:
               type: string
               example: Bearer
   400:
-    description: Username and password are required
-    schema:
-      type: object
-      properties:
-        status:
-          type: integer
-          example: 400
-        error:
-          type: string
-          example: "Username and password are required"
-        errorKey:
-          type: string
-          example: auth.credentialsRequired
-        errorCode:
-          type: integer
-          example: 1006
-        params:
-          type: object
-          additionalProperties: true
-          nullable: true
-        data:
-          nullable: true
+    description: Email and password are required
   401:
     description: Invalid credentials
-    schema:
-      type: object
-      properties:
-        status:
-          type: integer
-          example: 401
-        error:
-          type: string
-          example: "Invalid username or password"
-        errorKey:
-          type: string
-          example: auth.wrongUserInfo
-        errorCode:
-          type: integer
-          example: 1007
-        params:
-          type: object
-          additionalProperties: true
-          nullable: true
-        data:
-          nullable: true

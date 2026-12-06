@@ -46,6 +46,7 @@ def app():
             "SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_path}",
             "JWT_SECRET_KEY": "test-jwt-secret",
             "SECRET_KEY": "test-app-secret",
+            "EMAIL_MODE": "dev",
             "BILLING_MODE": "disabled",
             "JOB_SEARCH_COST_COINS": 10,
             "BILLING_PRICE_VERSION": "v1",
@@ -69,9 +70,12 @@ def client(app):
 
 @pytest.fixture()
 def create_user_and_headers(app):
-    def _factory(username: str = "alice", password: str = "Pass1234!"):
+    def _factory(email: str = "alice@example.com", password: str = "Pass1234!", role: str = "user"):
+        # Allow legacy positional names from older tests: "alice" → "alice@example.com"
+        if email and "@" not in email:
+            email = f"{email}@example.com"
         with app.app_context():
-            user = User(username=username, email=f"{username}@example.com", role="user")
+            user = User(email=email, role=role)
             user.set_password(password)
             db.session.add(user)
             db.session.commit()

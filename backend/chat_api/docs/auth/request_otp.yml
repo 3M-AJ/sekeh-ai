@@ -1,0 +1,30 @@
+Request signup OTP
+---
+tags:
+  - Auth
+summary: Send a one-time verification code to an email
+consumes:
+  - application/json
+parameters:
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          example: user@example.com
+responses:
+  200:
+    description: Verification code sent (includes dev_otp when EMAIL_MODE=dev)
+  400:
+    description: Validation error
+  409:
+    description: Email already registered
+  429:
+    description: Resend cooldown
+  503:
+    description: Email send failed

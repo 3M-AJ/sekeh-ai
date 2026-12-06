@@ -114,10 +114,23 @@ def create_app(config_overrides: dict | None = None):
     app.register_blueprint(jobs_bp, url_prefix="/api")
 
     with app.app_context():
-        if db.engine.dialect.name == "postgresql":
-            with db.engine.connect() as conn:
-                conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
-                conn.commit()
-        db.create_all()
+        # Remote Postgres can drop connections at boot; retry briefly.
+        last_err = None
+        for attempt in range(1, 4):
+            try:
+                if db.engine.dialect.name == "postgresql":
+                    with db.engine.connect() as conn:
+                        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
+                        conn.commit()
+                db.create_all()
+                last_err = None
+                break
+            except Exception as exc:
+                last_err = exc
+                app.logger.warning(
+                    "Database init attempt %s/3 failed: %s", attempt, exc
+                )
+        if last_err is not None:
+            raise last_err
 
     return app

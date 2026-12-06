@@ -95,7 +95,7 @@ def test_legacy_general_chat_resume_crud_and_swagger_routes(
         assert expected in rules
 
 
-def test_migration_preserves_legacy_schema_and_backfills_general():
+def test_migration_001_backfills_then_002_wipes_users_and_adds_otp():
     fd, path = tempfile.mkstemp(suffix=".sqlite")
     os.close(fd)
     url = f"sqlite:///{path}"
@@ -114,17 +114,30 @@ def test_migration_preserves_legacy_schema_and_backfills_general():
 
         applied = run_migrations(url)
         assert "001_independent_modes_and_wallet" in applied
+        assert "002_email_otp_auth" in applied
         # Repeatable (idempotent) second run
         assert run_migrations(url) == []
 
         engine = create_engine(url)
         with engine.connect() as conn:
-            row = conn.execute(text("SELECT title, mode, workflow_status, draft_version FROM chats WHERE chat_id = 10")).fetchone()
-            assert row == ("Old Chat", "general", "active", 1)
-            msg = conn.execute(text("SELECT content FROM messages WHERE message_id = 100")).fetchone()
-            assert msg == ("Hello",)
             tables = set(inspect(conn).get_table_names())
-            assert {"chat_workflow_contexts", "workflow_operations", "idempotency_records", "user_wallets", "wallet_reservations", "wallet_ledger"}.issubset(tables)
+            assert {
+                "chat_workflow_contexts",
+                "workflow_operations",
+                "idempotency_records",
+                "user_wallets",
+                "wallet_reservations",
+                "wallet_ledger",
+                "email_otps",
+            }.issubset(tables)
+
+            # 002 wipes users and dependents
+            assert conn.execute(text("SELECT COUNT(*) FROM users")).scalar() == 0
+            assert conn.execute(text("SELECT COUNT(*) FROM chats")).scalar() == 0
+
+            user_cols = {c["name"] for c in inspect(conn).get_columns("users")}
+            assert "email" in user_cols
+            assert "username" not in user_cols
         engine.dispose()
     finally:
         if os.path.exists(path):

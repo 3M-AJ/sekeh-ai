@@ -60,5 +60,5 @@ def error_dict_from_key(
     return payload, status
 
 
-def normalize_username(u: str) -> str:
-    return (u or "").strip().lower()
+def normalize_email(e: str) -> str:
+    return (e or "").strip().lower()

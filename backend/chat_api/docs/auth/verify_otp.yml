@@ -1,0 +1,30 @@
+Verify signup OTP
+---
+tags:
+  - Auth
+summary: Verify the email OTP and receive a signup_token
+consumes:
+  - application/json
+parameters:
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - email
+        - code
+      properties:
+        email:
+          type: string
+          example: user@example.com
+        code:
+          type: string
+          example: "123456"
+responses:
+  200:
+    description: Email verified; signup_token issued
+  400:
+    description: Invalid or expired code
+  429:
+    description: Too many attempts
