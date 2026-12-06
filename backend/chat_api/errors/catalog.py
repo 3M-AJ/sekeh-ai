@@ -38,6 +38,11 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
     "auth.invalidUser": ErrorEntry(1009, 401, "Invalid user or token expired"),
     "auth.adminRequired": ErrorEntry(1010, 403, "Access denied: admin role required"),
     "auth.wrongCurrentPassword": ErrorEntry(1011, 401, "Current password is incorrect"),
+    "auth.googleTokenRequired": ErrorEntry(1012, 400, "Google authentication token is required"),
+    "auth.googleNotConfigured": ErrorEntry(1013, 503, "Google Sign-In is not configured on the server"),
+    "auth.googleTokenInvalid": ErrorEntry(1014, 401, "Invalid or expired Google authentication token"),
+    "auth.googleEmailUnverified": ErrorEntry(1015, 403, "Your Google account email must be verified"),
+    "auth.googleAuthFailed": ErrorEntry(1016, 500, "Google authentication failed. Please try again"),
 
     # ── Validation 2xxx (generic + domain) ─────────────────────
     "validation.entryRequired": ErrorEntry(2001, 400, "{entry} is required"),

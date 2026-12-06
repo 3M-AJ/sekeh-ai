@@ -1,0 +1,69 @@
+Finalize Resume Builder session
+---
+tags:
+  - ResumeBuilder
+summary: Render structured session data into clean Persian text and save to resumes table
+description: >
+  POST /api/resume-builder/sessions/{session_id}/finalize — ساخت رزومه نهایی متنی بخش‌بندی‌شده
+  مناسب تحلیل و جستجوی معنایی و ذخیره آن در جدول `resumes` کاربر بدون فراخوانی مجدد LLM.
+security:
+  - BearerAuth: []
+consumes:
+  - application/json
+produces:
+  - application/json
+parameters:
+  - in: path
+    name: session_id
+    type: string
+    required: true
+    description: UUID of the resume builder session
+  - in: body
+    name: body
+    required: false
+    schema:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 120
+          example: "رزومه علی احمدی — توسعه‌دهنده بک‌اند"
+responses:
+  200:
+    description: Resume finalized and saved to My Resumes
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 200
+        message:
+          type: string
+          example: "رزومه با موفقیت در «رزومه‌های من» ذخیره شد."
+        data:
+          type: object
+          properties:
+            resume:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  example: 12
+                title:
+                  type: string
+                content:
+                  type: string
+                created_at:
+                  type: string
+                  format: date-time
+                updated_at:
+                  type: string
+                  format: date-time
+            session:
+              type: object
+  400:
+    description: Validation error or insufficient structured content
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Session not found, expired, or owned by another user

@@ -1,24 +1,20 @@
 import { api, type ApiResponse } from "@/shared/api/client";
 import type {
-	AuthVariables,
+	GoogleAuthVariables,
 	LoginReturn,
-	SignupReturn,
 } from "@/apps/user/features/auth/types";
 
 const authNameSpace = "/auth";
 
 export const authAPI = {
-	register: (payload: AuthVariables) =>
-		api.post<ApiResponse<SignupReturn>>(`${authNameSpace}/register`, payload),
-
-	login: (payload: AuthVariables) =>
-		api.post<ApiResponse<LoginReturn>>(`${authNameSpace}/login`, payload),
+	googleAuth: (payload: GoogleAuthVariables) =>
+		api.post<ApiResponse<LoginReturn>>(`${authNameSpace}/google`, payload),
 
 	logout: () => api.post<ApiResponse<string>>(`${authNameSpace}/logout`),
 };
 
 export type {
-	AuthVariables,
+	GoogleAuthVariables,
 	UserInfo,
 	UserForm,
 } from "@/apps/user/features/auth/types";

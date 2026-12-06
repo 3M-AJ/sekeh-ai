@@ -2,7 +2,6 @@ import { Sparkles, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 // Components
-import ChangePasswordDialog from "@/apps/user/features/profile/components/ChangePasswordDialog";
 import DeleteAccountDialog from "@/apps/user/features/profile/components/DeleteAccountDialog";
 import EditProfileDialog from "@/apps/user/features/profile/components/EditProfileDialog";
 import PageTitle from "@/shared/components/layout/PageTitle";
@@ -32,7 +31,6 @@ export default function ProfilePage() {
 				showSkeleton ? null : (
 					<div className="flex flex-wrap items-center gap-2">
 						<EditProfileDialog refetch={refetch} />
-						<ChangePasswordDialog />
 						<DeleteAccountDialog />
 					</div>
 				)
@@ -43,13 +41,29 @@ export default function ProfilePage() {
 				<div className="flex flex-col gap-8 max-md:items-center">
 					<div className="flex items-center gap-5 max-md:flex-col">
 						<div className="flex size-27 shrink-0 items-center justify-center rounded-full bg-linear-30 from-accent-hover to-match">
-							<div className="flex size-25 items-center justify-center rounded-full bg-background">
-								<Sparkles className="size-15 text-accent-soft" />
+							<div className="flex size-25 items-center justify-center overflow-hidden rounded-full bg-background">
+								{profile?.avatar_url ? (
+									<img
+										src={profile.avatar_url}
+										alt={profile.full_name || profile.username}
+										referrerPolicy="no-referrer"
+										className="size-full object-cover"
+									/>
+								) : (
+									<Sparkles className="size-15 text-accent-soft" />
+								)}
 							</div>
 						</div>
-						<p className="text-4xl font-semibold text-primary-text">
-							{profile?.username}
-						</p>
+						<div className="flex flex-col gap-1 max-md:items-center">
+							<p className="text-4xl font-semibold text-primary-text">
+								{profile?.full_name || profile?.username}
+							</p>
+							{profile?.full_name ? (
+								<p className="text-sm text-text-muted" dir="ltr">
+									@{profile.username}
+								</p>
+							) : null}
+						</div>
 					</div>
 
 					<section className="flex w-fit flex-col gap-5 rounded-lg border border-border bg-background p-5 text-xl text-primary-text max-md:items-center">

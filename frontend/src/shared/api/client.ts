@@ -65,7 +65,7 @@ api.interceptors.response.use(
 		const originalRequest = error.config;
 
 		if (
-			!error.request?.responseURL?.includes("login") &&
+			!error.request?.responseURL?.includes("/auth/") &&
 			error.response?.status === 401 &&
 			originalRequest &&
 			!originalRequest._retry

@@ -1,12 +1,16 @@
 import { api, type ApiResponse } from "@/shared/api/client";
 import type {
 	AllChatsReturn,
+	ChatObject,
+	ChatResumeBuilderState,
 	ChatReturn,
 	CreateChatPayload,
 	MessagesReturn,
 	UpdateDraftPayload,
 } from "@/apps/user/features/chat/types";
+import type { ResumeSchema } from "@/apps/user/features/resume-builder/types";
 import type { CatalogJobItem } from "@/shared/types";
+import { getStorageItem } from "@/shared/lib/storage";
 
 export interface CatalogJobsListReturn {
 	jobs: CatalogJobItem[];
@@ -70,6 +74,72 @@ const chatAPI = {
 
 	getCatalogJobById: (jobId: number | string) =>
 		api.get<ApiResponse<CatalogJobDetailReturn>>(`/jobs/${jobId}`),
+
+	updateResumeBuilderData: (
+		chatId: number | string,
+		structuredData: ResumeSchema,
+	) =>
+		api.patch<
+			ApiResponse<{
+				chat: ChatObject;
+				resume_builder_state: ChatResumeBuilderState;
+			}>
+		>(`/chats/${chatId}/resume-builder/data`, {
+			structured_data: structuredData,
+		}),
+
+	exportChatResumeJson: async (chatId: number | string) => {
+		const res = await api.get<ApiResponse<Record<string, unknown>>>(
+			`/chats/${chatId}/resume-builder/export/json`,
+		);
+		const payload = res.data;
+		const blob = new Blob([JSON.stringify(payload, null, 2)], {
+			type: "application/json;charset=utf-8",
+		});
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `resume-chat-${chatId}-latest.json`;
+		document.body.appendChild(link);
+		link.click();
+		setTimeout(() => {
+			URL.revokeObjectURL(url);
+			link.remove();
+		}, 1000);
+	},
+
+	downloadChatResumeFile: async (
+		chatId: number | string,
+		format: "pdf" | "docx",
+	) => {
+		const baseUrl = String(import.meta.env.VITE_API_URL ?? "").replace(
+			/\/+$/,
+			"",
+		);
+		const accessToken = getStorageItem("accessToken");
+		const response = await fetch(
+			`${baseUrl}/api/chats/${encodeURIComponent(String(chatId))}/resume-builder/export/${format}?fresh=${Date.now()}`,
+			{
+				method: "GET",
+				cache: "no-store",
+				headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+			},
+		);
+		if (!response.ok) {
+			throw new Error("دریافت فایل رزومه با خطا مواجه شد.");
+		}
+		const blob = await response.blob();
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `resume-chat-${chatId}-latest.${format}`;
+		document.body.appendChild(link);
+		link.click();
+		setTimeout(() => {
+			URL.revokeObjectURL(url);
+			link.remove();
+		}, 1000);
+	},
 };
 
 export { chatAPI };

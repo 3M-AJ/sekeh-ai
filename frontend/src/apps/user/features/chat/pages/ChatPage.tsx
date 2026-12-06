@@ -1,4 +1,4 @@
-import { type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import {
 	BriefcaseBusiness,
@@ -8,6 +8,8 @@ import {
 	FileText,
 	Flag,
 	HelpCircle,
+	MessageSquare,
+	PanelLeft,
 	Send,
 	SkipForward,
 	Square,
@@ -18,6 +20,7 @@ import { useTranslation } from "react-i18next";
 // Components
 import Message from "@/apps/user/features/chat/components/ChatMessage";
 import NewChatDialog from "@/apps/user/features/chat/components/NewChatDialog";
+import ResumeBuilderSidePanel from "@/apps/user/features/chat/components/ResumeBuilderSidePanel";
 import ResumeModal from "@/apps/user/features/resume/components/ResumePickerDialog";
 import { ChatMessagesSkeleton } from "@/shared/components/feedback/Skeleton";
 import Badge from "@/shared/components/ui/Badge";
@@ -26,6 +29,11 @@ import {
 	isChatModeDisabled,
 	modeBadgeVariant,
 } from "@/apps/user/features/chat/utils/modeBadge";
+import { chatAPI } from "@/apps/user/features/chat/service/chatService";
+import { toPersianDigits } from "@/apps/user/features/resume-builder/hooks/useResumeBuilder";
+import type { ResumeSchema } from "@/apps/user/features/resume-builder/types";
+import { cn } from "@/shared/lib/cn";
+import { toast } from "@/shared/lib/toast";
 
 // Hooks
 import { useChatPage } from "@/apps/user/features/chat/hooks";
@@ -72,6 +80,8 @@ export default function ChatPage() {
 		jobAttachment,
 		activeBilling,
 		interviewState,
+		resumeBuilderState,
+		refetchMessages,
 		composerPlaceholder,
 		error,
 		setError,
@@ -84,40 +94,123 @@ export default function ChatPage() {
 		handleFormSubmit,
 	} = useChatPage();
 
+	const [mobileShowResumePanel, setMobileShowResumePanel] = useState(false);
+	const [isSavingResumeForm, setIsSavingResumeForm] = useState(false);
+	const [downloadingFormat, setDownloadingFormat] = useState<
+		"json" | "pdf" | "docx" | null
+	>(null);
+
 	if (chat && isChatModeDisabled(mode)) {
 		return <Navigate to="/chats" replace />;
 	}
 
-	return (
-		<div className="relative flex h-full flex-col">
-			{/* Header bar with Back + Mode badge + title */}
-			<menu className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/80 px-4 py-2.5">
-				<Link
-					to="/chats"
-					className="group flex items-center justify-center gap-1 rounded-lg border-2 border-primary-action bg-surface px-3 py-0.5 transition-all duration-150 hover:bg-primary-action">
-					<p className="text-[14px] font-semibold text-primary-action transition-all duration-150 group-hover:text-background">
-						{t("chat.back")}
-					</p>
-				</Link>
+	const isResumeBuilderMode = mode === "resume_builder";
 
-				<div dir="rtl" className="flex min-w-0 items-center gap-2">
-					<Badge variant={modeBadgeVariant(mode)} className="text-xs">
-						{t(`chat.modes.${mode}.title`, { defaultValue: mode })}
-					</Badge>
-					{chat?.title ? (
-						<span className="max-w-52 truncate text-sm font-semibold text-primary-text">
-							{chat.title}
-						</span>
-					) : null}
+	async function handleSaveResumeForm(updated: ResumeSchema) {
+		if (!chat) return;
+		setIsSavingResumeForm(true);
+		try {
+			await chatAPI.updateResumeBuilderData(chat.chat_id, updated);
+			await refetchMessages();
+			toast.success("تغییرات رزومه ذخیره و درصد تکمیل به‌روزرسانی شد.");
+		} catch {
+			toast.error("خطا در ذخیره تغییرات فرم رزومه. مقادیر واردشده را بررسی کنید.");
+		} finally {
+			setIsSavingResumeForm(false);
+		}
+	}
+
+	async function handleExportResume(format: "json" | "pdf" | "docx") {
+		if (!chat || downloadingFormat) return;
+		setDownloadingFormat(format);
+		try {
+			if (format === "json") {
+				await chatAPI.exportChatResumeJson(chat.chat_id);
+			} else {
+				await chatAPI.downloadChatResumeFile(chat.chat_id, format);
+			}
+		} catch {
+			toast.error("دریافت فایل رزومه با خطا مواجه شد.");
+		} finally {
+			setDownloadingFormat(null);
+		}
+	}
+
+	return (
+		<div className="relative flex h-full flex-col overflow-hidden">
+			{/* Header bar with Back + Mode badge + title */}
+			<menu className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/80 px-4 py-2.5">
+				<div className="flex flex-wrap items-center gap-2">
+					<Link
+						to="/chats"
+						className="group flex items-center justify-center gap-1 rounded-lg border-2 border-primary-action bg-surface px-3 py-0.5 transition-all duration-150 hover:bg-primary-action">
+						<p className="text-[14px] font-semibold text-primary-action transition-all duration-150 group-hover:text-background">
+							{t("chat.back")}
+						</p>
+					</Link>
+
+					<div dir="rtl" className="flex min-w-0 items-center gap-2">
+						<Badge variant={modeBadgeVariant(mode)} className="text-xs">
+							{t(`chat.modes.${mode}.title`, { defaultValue: mode })}
+						</Badge>
+						{chat?.title ? (
+							<span className="max-w-52 truncate text-sm font-semibold text-primary-text">
+								{chat.title}
+							</span>
+						) : null}
+					</div>
 				</div>
+
+				{isResumeBuilderMode ? (
+					<button
+						type="button"
+						onClick={() => setMobileShowResumePanel((v) => !v)}
+						className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-semibold text-primary-text hover:border-accent lg:hidden">
+						{mobileShowResumePanel ? (
+							<>
+								<MessageSquare className="size-3.5 text-accent" />
+								<span>بازگشت به گفتگو</span>
+							</>
+						) : (
+							<>
+								<PanelLeft className="size-3.5 text-accent" />
+								<span>
+									وضعیت و فرم رزومه (
+									{toPersianDigits(
+										Math.round(resumeBuilderState?.coverage_score ?? 0),
+									)}
+									٪)
+								</span>
+							</>
+						)}
+					</button>
+				) : null}
 			</menu>
 
+			<div
+				className={cn(
+					"min-h-0 flex-1 overflow-hidden",
+					isResumeBuilderMode
+						? "grid grid-cols-1 lg:grid-cols-12"
+						: "flex flex-col",
+				)}>
+				{/* Chat Column */}
+				<div
+					className={cn(
+						"flex min-h-0 flex-col overflow-hidden",
+						isResumeBuilderMode
+							? cn("lg:col-span-7", mobileShowResumePanel ? "hidden lg:flex" : "flex")
+							: "h-full flex-1",
+					)}>
 			{/* Messages stream */}
 			<div
 				ref={messagesContainerRef}
 				dir="ltr"
 				onScroll={handleMessagesScroll}
-				className="scrollbar-gray flex h-full flex-col gap-8 overflow-y-auto px-5 pb-5 pt-5 md:px-[18%]">
+				className={cn(
+					"scrollbar-gray flex h-full flex-col gap-8 overflow-y-auto px-5 pb-5 pt-5",
+					isResumeBuilderMode ? "md:px-6" : "md:px-[18%]",
+				)}>
 				{showLoadingMessages ? <ChatMessagesSkeleton /> : null}
 				{showEmptyState ? (
 					<Message
@@ -133,7 +226,23 @@ export default function ChatPage() {
 
 				{!showLoadingMessages &&
 				visibleMessages.length === 0 &&
+				isResumeBuilderMode ? (
+					<Message
+						message={{
+							message_id: "resume-builder-welcome",
+							role: "assistant",
+							content:
+								"سلام! برای شروع، هر چیزی درباره‌ی سابقه‌ی کاری، تحصیلات یا مهارت‌هایت می‌دانی همین‌جا بنویس. من اطلاعاتت را ساخت‌یافته می‌کنم، درصد تکمیل هر بخش را نشان می‌دهم و می‌توانی هر زمان از فرم کناری هم ویرایش کنی.",
+							created_at: welcomeCreatedAt,
+							status: "sent",
+						}}
+					/>
+				) : null}
+
+				{!showLoadingMessages &&
+				visibleMessages.length === 0 &&
 				mode !== "general" &&
+				!isResumeBuilderMode &&
 				draft?.guidance ? (
 					<div
 						dir="rtl"
@@ -196,7 +305,10 @@ export default function ChatPage() {
 						event.preventDefault();
 						void handleFormSubmit();
 					}}
-					className="mx-5 mb-5 mt-2 flex flex-col gap-3 rounded-xl border border-border bg-background p-3 shadow-lg shadow-border transition-all duration-150 md:mx-[18%]">
+					className={cn(
+						"mx-5 mb-5 mt-2 flex flex-col gap-3 rounded-xl border border-border bg-background p-3 shadow-lg shadow-border transition-all duration-150",
+						isResumeBuilderMode ? "md:mx-6" : "md:mx-[18%]",
+					)}>
 					{/* Draft attachments & controls for job_search / interview */}
 					{isDraft && (mode === "job_search" || mode === "interview") ? (
 						<div dir="rtl" className="flex flex-col gap-2 border-b border-border/70 pb-3">
@@ -514,6 +626,15 @@ export default function ChatPage() {
 						<div className="flex shrink-0 items-center gap-2">
 							{mode === "general" ? (
 								<ResumeModal onSelectResume={legacyResumeSelect} />
+							) : isResumeBuilderMode ? (
+								<ResumeModal
+									onSelectResume={(rid) =>
+										void sendSpecialized({
+											action: "message",
+											import_resume_id: Number(rid),
+										})
+									}
+								/>
 							) : isDraft && (mode === "job_search" || mode === "interview") ? (
 								<ResumeModal
 									onSelectResume={(rid) =>
@@ -543,8 +664,48 @@ export default function ChatPage() {
 							</button>
 						</div>
 					</div>
+					{isResumeBuilderMode ? (
+						<div
+							dir="rtl"
+							className="flex items-center justify-between text-[11px] text-text-muted">
+							<span>
+								برای خط جدید Shift+Enter و برای ارسال Enter بزنید
+							</span>
+							<span>
+								{toPersianDigits(inputData.length)} / ۲۰۰۰۰
+							</span>
+						</div>
+					) : null}
 				</form>
 			)}
+				</div>
+
+				{/* Resume Builder Side Panel (Coverage %, 5-Node Breakdown, Deficiencies, Forms & Preview) */}
+				{isResumeBuilderMode ? (
+					<div
+						className={cn(
+							"min-h-0 overflow-hidden lg:col-span-5 lg:block",
+							mobileShowResumePanel ? "block h-full" : "hidden",
+						)}>
+						<ResumeBuilderSidePanel
+							state={resumeBuilderState}
+							isBusy={isBusy}
+							isSavingForm={isSavingResumeForm}
+							downloadingFormat={downloadingFormat}
+							onSaveForm={handleSaveResumeForm}
+							onConfirmResume={(title) =>
+								void sendSpecialized({
+									action: "confirm_resume",
+									...(title ? { title } : {}),
+								})
+							}
+							onExportJson={() => void handleExportResume("json")}
+							onExportPdf={() => void handleExportResume("pdf")}
+							onExportDocx={() => void handleExportResume("docx")}
+						/>
+					</div>
+				) : null}
+			</div>
 		</div>
 	);
 }

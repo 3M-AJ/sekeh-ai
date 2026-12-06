@@ -59,6 +59,7 @@ export function useChatMessages(chatId?: string) {
 		streamError,
 		resumeReady,
 		liveInterviewState,
+		liveResumeBuilderState,
 	} = stream;
 
 	const activeUserMessageId = isBusy
@@ -214,7 +215,7 @@ export function useChatMessages(chatId?: string) {
 		draft,
 		interviewState: liveInterviewState ?? interviewState,
 		interviewJob,
-		resumeBuilderState,
+		resumeBuilderState: liveResumeBuilderState ?? resumeBuilderState,
 		refetchMessages: refetch,
 		localMessages,
 		setLocalMessages,

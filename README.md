@@ -81,6 +81,7 @@ sequenceDiagram
 | مدیریت چت | ایجاد، فهرست، حذف، تغییر عنوان | `apps/user/features/chat`، `routes/chat.py` | پیاده‌سازی شده |
 | گفتگوی SSE | ارسال پیام و دریافت پاسخ به‌صورت رویداد SSE | `useChatStream.ts`، `routes/message.py` | پیاده‌سازی شده (استریم واقعی LLM ناقص است؛ متن پس از پاسخ کامل تکه‌تکه می‌شود) |
 | رزومه متنی | CRUD عنوان و محتوای متنی (بدون آپلود فایل) | `apps/user/features/resume`، `routes/resume.py` | پیاده‌سازی شده |
+| رزومه‌ساز هوشمند | نرمال‌سازی Hazm، استخراج ساخت‌یافته LLM، تحلیل نواقص، پرسش تکمیلی، ذخیره در رزومه‌های من و خروجی PDF/JSON | `apps/user/features/resume-builder`، `routes/resume_builder.py`، `service/resume_builder/` | پیاده‌سازی شده |
 | انتخاب رزومه در چت | درج محتوای رزومه در ورودی پیام | `ResumePickerDialog` | پیاده‌سازی شده |
 | بوک‌مارک آگهی | افزودن/حذف و فهرست بوک‌مارک‌ها | `apps/user/features/marks`، `routes/bookmark.py` | پیاده‌سازی شده |
 | پنل ادمین | آمار، کاربران، آگهی‌ها (ویرایش/حذف) | `apps/admin/features/*`، `routes/admin.py` | پیاده‌سازی شده |
@@ -133,6 +134,9 @@ sequenceDiagram
 | numpy | بدون پین | cosine similarity |
 | psycopg2 / pg8000 | بدون پین | اتصال PostgreSQL |
 | pgvector | بدون پین | نوع ستون برداری در مدل Job |
+| pydantic / email-validator | 2.14.4 / 2.4.0 | اعتبارسنجی مدل‌های رزومه‌ساز و ورودی مسیرها |
+| hazm | 0.12.1 | پیش‌پردازش و نرمال‌سازی متن فارسی |
+| reportlab / arabic-reshaper / python-bidi | 4.5.1 | تولید PDF فارسی راست‌به‌چپ با فونت وزیرمتن |
 
 ### پایگاه‌داده و احراز هویت
 
@@ -294,11 +298,14 @@ sekeh-ai/
     └── chat_api/
         ├── __init__.py
         ├── extensions.py
-        ├── models/
-        ├── routes/
+        ├── assets/fonts/          # فونت‌های Vazirmatn-Regular.ttf و Vazirmatn-Bold.ttf
+        ├── models/                # شامل resume_builder_session.py و سایر مدل‌ها
+        ├── routes/                # شامل resume_builder.py و سایر Blueprintها
         ├── service/
+        │   └── resume_builder/    # ماژول‌های normalizer، schemas، extractor، gap_analyzer، merger، pdf_renderer و ...
         ├── utils/
         └── docs/
+            └── resume_builder/    # مستندات Swagger مسیرهای رزومه‌ساز
 ```
 
 ---
@@ -379,6 +386,14 @@ pip install -r requirements.txt
 | `EMBED_EXPECTED_DIM` | بُعد مورد انتظار بردار (مدل Job روی `Vector(1024)` است) |
 | `EMBED_TIMEOUT` | ثانیه |
 | `CORS_ORIGINS` | اختیاری؛ لیست مبدأها با کاما |
+| `RESUME_BUILDER_MAX_INPUT_CHARS` | اختیاری (پیش‌فرض `20000`)؛ سقف کاراکتر ورودی رزومه‌ساز |
+| `RESUME_BUILDER_LLM_MAX_CHARS` | اختیاری (پیش‌فرض `12000`)؛ سقف کاراکتر ارسالی به LLM |
+| `RESUME_BUILDER_MAX_QUESTIONS` | اختیاری (پیش‌فرض `8`)؛ حداکثر تعداد سوالات تکمیلی در هر نشست |
+| `RESUME_BUILDER_SESSION_TTL_SECONDS` | اختیاری (پیش‌فرض `86400`)؛ عمر نشست رزومه‌ساز بر حسب ثانیه |
+| `RESUME_BUILDER_LLM_TIMEOUT` | اختیاری (پیش‌فرض `150`)؛ مهلت زمانی درخواست LLM رزومه‌ساز (ثانیه) |
+| `RESUME_BUILDER_LLM_MAX_RETRIES` | اختیاری (پیش‌فرض `2`)؛ تعداد تلاش مجدد در صورت JSON نامعتبر |
+| `RESUME_BUILDER_LLM_MAX_TOKENS` | اختیاری (پیش‌فرض `3000`)؛ سقف توکن خروجی استخراج رزومه |
+| `RESUME_FONT_PATH` | اختیاری؛ مسیر سفارشی فونت TTF فارسی برای رندر PDF |
 
 > [!NOTE]
 > در `config.py` برای چند فیلد عددی از `int(...)` / `float(...)` روی مقدار env استفاده شده است. خالی بودن این متغیرها در زمان import باعث خطا می‌شود.
@@ -470,6 +485,19 @@ npm test
 | PUT/PATCH | `/api/resumes/<id>` | Access | ویرایش |
 | DELETE | `/api/resumes/<id>` | Access | حذف |
 | GET | `/api/resumes/<id>/import` | Access | بازگرداندن فقط `content` |
+| GET | `/api/resumes/<id>/download` | Access | دانلود PDF رزومه ذخیره‌شده |
+
+### رزومه‌ساز هوشمند (`ResumeBuilder`)
+
+| Method | Endpoint | Auth | کاربرد |
+|--------|----------|------|--------|
+| POST | `/api/resume-builder/sessions` | Access | ایجاد نشست از `raw_text` یا `resume_id`، استخراج اولیه، تحلیل نواقص و سوال اول |
+| GET | `/api/resume-builder/sessions/<session_id>` | Access (مالک) | بازیابی وضعیت کامل نشست (برای بازگردانی پس از رفرش) |
+| POST | `/api/resume-builder/sessions/<session_id>/answers` | Access (مالک) | ارسال پاسخ، ادغام هوشمند داده‌ها، تحلیل مجدد نواقص و تولید سوال بعدی |
+| POST | `/api/resume-builder/sessions/<session_id>/finalize` | Access (مالک) | تولید متن نهایی بخش‌بندی‌شده و ذخیره در جدول `resumes` |
+| GET | `/api/resume-builder/sessions/<session_id>/export/json` | Access (مالک) | خروجی JSON داده‌های ساختاریافته و تحلیل پوشش |
+| GET | `/api/resume-builder/sessions/<session_id>/export/pdf` | Access (مالک) | دانلود فایل باینری PDF راست‌به‌چپ فارسی با فونت وزیرمتن |
+| DELETE | `/api/resume-builder/sessions/<session_id>` | Access (مالک) | حذف نشست رزومه‌ساز |
 
 ### بوک‌مارک
 
@@ -587,6 +615,7 @@ erDiagram
 | `Chat` | `chats` | گفتگو، عنوان، خلاصه حافظه |
 | `Message` | `messages` | پیام‌های user/assistant |
 | `Resume` | `resumes` | رزومه متنی کاربر |
+| `ResumeBuilderSession` | `resume_builder_sessions` | نشست رزومه‌ساز هوشمند، داده‌های ساختاریافته، نواقص، تاریخچه پرسش‌وپاسخ و انقضای تنبل (Lazy TTL) |
 | `Job` | `jobs` | آگهی شغل + ستون `embedding` از نوع `Vector(1024)` |
 | `Company` | `companies` | نظرات ذخیره‌شده شرکت‌ها (JSON) |
 | `JobCard` | `job_cards` | کارت‌های شغل پیوست‌شده به پیام دستیار |
@@ -747,6 +776,8 @@ erDiagram
 |--------|-----|
 | `python app.py` | اجرای توسعه |
 | `gunicorn --bind 0.0.0.0:5000 app:app` | اجرای WSGI (نیاز به نصب جداگانه gunicorn) |
+| `pytest tests/test_resume_builder.py` | تست‌های واحد و یکپارچگی رزومه‌ساز هوشمند (با Mock سرویس LLM) |
+| `pytest tests/test_independent_workflows.py` | تست جریان‌های مستقل چت، کیف‌پول و مهاجرت دیتابیس |
 | `tests/test.py` | smoke دستی LLM |
 | `tests/test_db_connection.py` | بررسی دستی اتصال DB |
 

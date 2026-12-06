@@ -29,5 +29,12 @@
 			"removed": "Removed successfully."
 		},
 		"error": {}
+	},
+	"resumeBuilder": {
+		"success": {
+			"imported": "Resume content imported successfully.",
+			"finalized": "Resume saved to My Resumes successfully."
+		},
+		"error": {}
 	}
 }

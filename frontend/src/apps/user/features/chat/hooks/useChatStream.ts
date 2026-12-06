@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 // Types
 import type { Job } from "@/shared/types";
 import type {
+	ChatResumeBuilderState,
 	InterviewState,
 	ResumeCardPayload,
 	SendMessagePayload,
@@ -57,6 +58,7 @@ export interface UseChatStreamReturn {
 	jobs: Job[];
 	resumeReady: ResumeCardPayload | null;
 	liveInterviewState: InterviewState | null;
+	liveResumeBuilderState: ChatResumeBuilderState | null;
 }
 
 interface ContentEvent {
@@ -99,6 +101,8 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 	const [jobs, setJobs] = useState<Job[]>([]);
 	const [resumeReady, setResumeReady] = useState<ResumeCardPayload | null>(null);
 	const [liveInterviewState, setLiveInterviewState] = useState<InterviewState | null>(null);
+	const [liveResumeBuilderState, setLiveResumeBuilderState] =
+		useState<ChatResumeBuilderState | null>(null);
 
 	const activeRequestRef = useRef<ActiveRequest | null>(null);
 
@@ -144,6 +148,7 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 		setJobs([]);
 		setResumeReady(null);
 		setLiveInterviewState(null);
+		setLiveResumeBuilderState(null);
 	}, [stopActiveRequest]);
 
 	useEffect(() => {
@@ -239,6 +244,15 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 							if (isRecord(event.data)) {
 								setLiveInterviewState(event.data as unknown as InterviewState);
 								setStatus("streaming");
+							}
+							break;
+						}
+
+						case "resume_builder_state": {
+							if (isRecord(event.data)) {
+								setLiveResumeBuilderState(
+									event.data as unknown as ChatResumeBuilderState,
+								);
 							}
 							break;
 						}
@@ -411,6 +425,7 @@ export function useChatStream(id: number | string): UseChatStreamReturn {
 		jobs,
 		resumeReady,
 		liveInterviewState,
+		liveResumeBuilderState,
 	};
 }
 

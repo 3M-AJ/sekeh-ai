@@ -10,7 +10,12 @@
 		"invalidTokenPayload": "Invalid token payload",
 		"invalidUser": "Invalid user or token expired",
 		"adminRequired": "Access denied: admin role required",
-		"wrongCurrentPassword": "Current password is incorrect"
+		"wrongCurrentPassword": "Current password is incorrect",
+		"googleTokenRequired": "Google authentication token is required",
+		"googleNotConfigured": "Google Sign-In is not configured on the server",
+		"googleTokenInvalid": "Invalid or expired Google authentication token",
+		"googleEmailUnverified": "Your Google account email must be verified",
+		"googleAuthFailed": "Google authentication failed. Please try again"
 	},
 	"validation": {
 		"entryRequired": "{{entry}} is required",

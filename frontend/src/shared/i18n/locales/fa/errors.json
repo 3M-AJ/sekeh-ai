@@ -10,7 +10,12 @@
 		"invalidTokenPayload": "اطلاعات توکن نامعتبر است",
 		"invalidUser": "کاربر نامعتبر است یا توکن منقضی شده",
 		"adminRequired": "دسترسی مجاز نیست: نقش ادمین لازم است",
-		"wrongCurrentPassword": "رمز عبور فعلی اشتباه است"
+		"wrongCurrentPassword": "رمز عبور فعلی اشتباه است",
+		"googleTokenRequired": "توکن احراز هویت گوگل ارسال نشده است",
+		"googleNotConfigured": "ورود با گوگل روی سرور پیکربندی نشده است",
+		"googleTokenInvalid": "توکن گوگل نامعتبر یا منقضی شده است",
+		"googleEmailUnverified": "ایمیل حساب گوگل شما باید تایید شده باشد",
+		"googleAuthFailed": "ورود با گوگل با خطا مواجه شد. لطفاً دوباره تلاش کنید"
 	},
 	"validation": {
 		"entryRequired": "{{entry}} الزامی است",

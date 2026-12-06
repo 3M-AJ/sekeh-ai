@@ -1,0 +1,127 @@
+Create Resume Builder session
+---
+tags:
+  - ResumeBuilder
+summary: Create a new Resume Builder session from raw text or an existing saved resume
+description: >
+  POST /api/resume-builder/sessions — نرمال‌سازی متن فارسی، استخراج ساخت‌یافته با LLM،
+  تحلیل نواقص (Gap Analysis) و تولید سوال تکمیلی اول.
+security:
+  - BearerAuth: []
+consumes:
+  - application/json
+produces:
+  - application/json
+parameters:
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      properties:
+        raw_text:
+          type: string
+          example: "من علی احمدی هستم، برنامه‌نویس پایتون با ۳ سال سابقه در شرکت نمونه."
+        resume_id:
+          type: integer
+          nullable: true
+          example: 1
+responses:
+  201:
+    description: Session created successfully
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 201
+        message:
+          type: string
+          example: "نشست رزومه‌ساز با موفقیت ایجاد شد."
+        data:
+          type: object
+          properties:
+            session_id:
+              type: string
+              example: "9f8c2a1b-4d3e-4f5a-8b9c-0d1e2f3a4b5c"
+            status:
+              type: string
+              example: "collecting"
+            is_complete:
+              type: boolean
+              example: false
+            version:
+              type: integer
+              example: 1
+            raw_text:
+              type: string
+            normalized_text:
+              type: string
+            structured_data:
+              type: object
+            gaps:
+              type: object
+            deficiencies:
+              type: array
+              items:
+                type: string
+            coverage_score:
+              type: number
+              example: 38.46
+            coverage_graph:
+              type: object
+            current_question:
+              type: object
+              nullable: true
+            next_question:
+              type: string
+              nullable: true
+            qa_history:
+              type: array
+              items:
+                type: object
+            messages:
+              type: array
+              items:
+                type: object
+            question_count:
+              type: integer
+              example: 1
+            max_questions:
+              type: integer
+              example: 8
+            resume_id:
+              type: integer
+              nullable: true
+            rendered_preview:
+              type: string
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+            expires_at:
+              type: string
+              format: date-time
+  400:
+    description: Validation error or input exceeds max length
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 400
+        error:
+          type: string
+        data:
+          type: object
+          nullable: true
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Referenced resume_id not found or owned by another user
+  502:
+    description: LLM service error or invalid structured output
+  504:
+    description: LLM service timeout

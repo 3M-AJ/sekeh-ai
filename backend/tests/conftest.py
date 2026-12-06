@@ -52,6 +52,7 @@ def app():
             "EMBED_EXPECTED_DIM": 8,
             "INTERVIEW_MAX_MAIN_QUESTIONS": 3,
             "INTERVIEW_MAX_FOLLOWUPS_PER_QUESTION": 1,
+            "GOOGLE_CLIENT_ID": "test-google-client-id.apps.googleusercontent.com",
         }
     )
     yield flask_app
@@ -69,10 +70,16 @@ def client(app):
 
 @pytest.fixture()
 def create_user_and_headers(app):
-    def _factory(username: str = "alice", password: str = "Pass1234!"):
+    def _factory(username: str = "alice", google_id: str | None = None):
         with app.app_context():
-            user = User(username=username, email=f"{username}@example.com", role="user")
-            user.set_password(password)
+            user = User(
+                username=username,
+                email=f"{username}@gmail.com",
+                google_id=google_id or f"google-sub-{username}",
+                full_name=username.title(),
+                auth_provider="google",
+                role="user",
+            )
             db.session.add(user)
             db.session.commit()
             user_id = user.user_id

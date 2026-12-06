@@ -1,0 +1,97 @@
+Submit answer to Resume Builder session
+---
+tags:
+  - ResumeBuilder
+summary: Submit user answer, merge extracted facts, re-run gap analysis, and get next question
+description: >
+  POST /api/resume-builder/sessions/{session_id}/answers — دریافت پاسخ کاربر، نرمال‌سازی،
+  استخراج و ادغام هوشمند داده‌ها، تحلیل مجدد نواقص و تولید سوال بعدی.
+security:
+  - BearerAuth: []
+consumes:
+  - application/json
+produces:
+  - application/json
+parameters:
+  - in: path
+    name: session_id
+    type: string
+    required: true
+    description: UUID of the resume builder session
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - answer
+      properties:
+        answer:
+          type: string
+          example: "کارشناسی مهندسی کامپیوتر از دانشگاه تهران دارم و در Python و Flask پیشرفته هستم."
+responses:
+  200:
+    description: Answer processed and session updated
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 200
+        message:
+          type: string
+          example: "پاسخ با موفقیت پردازش شد."
+        data:
+          type: object
+          properties:
+            session_id:
+              type: string
+            status:
+              type: string
+              example: "collecting"
+            is_complete:
+              type: boolean
+            version:
+              type: integer
+            structured_data:
+              type: object
+            gaps:
+              type: object
+            deficiencies:
+              type: array
+              items:
+                type: string
+            coverage_score:
+              type: number
+            current_question:
+              type: object
+              nullable: true
+            next_question:
+              type: string
+              nullable: true
+            qa_history:
+              type: array
+              items:
+                type: object
+            messages:
+              type: array
+              items:
+                type: object
+            question_count:
+              type: integer
+            max_questions:
+              type: integer
+            rendered_preview:
+              type: string
+  400:
+    description: Validation error
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Session not found, expired, or owned by another user
+  409:
+    description: Concurrent update conflict on the session
+  502:
+    description: LLM extraction or upstream failure
+  504:
+    description: LLM upstream timeout
