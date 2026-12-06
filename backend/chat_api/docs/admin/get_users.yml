@@ -10,7 +10,7 @@ parameters:
     name: q
     type: string
     required: false
-    description: Search by username or email
+    description: Search by email or phone
   - in: query
     name: page
     type: integer

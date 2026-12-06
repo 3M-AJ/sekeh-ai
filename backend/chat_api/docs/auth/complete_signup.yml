@@ -1,0 +1,35 @@
+Complete signup
+---
+tags:
+  - Auth
+summary: Create the user account after OTP verification
+consumes:
+  - application/json
+parameters:
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - signup_token
+        - password
+        - confirm_password
+      properties:
+        signup_token:
+          type: string
+        password:
+          type: string
+          example: strongPassword123
+        confirm_password:
+          type: string
+          example: strongPassword123
+responses:
+  201:
+    description: User created; JWT tokens returned
+  400:
+    description: Password mismatch or validation error
+  401:
+    description: Invalid or expired signup_token
+  409:
+    description: Email already registered

@@ -1,7 +1,6 @@
 export interface AdminUser {
 	user_id: number;
-	username: string;
-	email: string | null;
+	email: string;
 	phone_number: string | null;
 	role: string;
 	created_at: string;

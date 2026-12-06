@@ -15,13 +15,13 @@ import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
 
 interface DeleteUserDialogProps {
 	id: number;
-	username: string;
+	email: string;
 	onDeleted: () => void;
 }
 
 export default function DeleteUserDialog({
 	id,
-	username,
+	email,
 	onDeleted,
 }: DeleteUserDialogProps) {
 	const { t } = useTranslation("common");
@@ -51,7 +51,7 @@ export default function DeleteUserDialog({
 				/>
 			}>
 			<p className="text-primary-text">
-				{t("admin.deleteUserBody", { username })}
+				{t("admin.deleteUserBody", { email })}
 			</p>
 		</Dialog>
 	);

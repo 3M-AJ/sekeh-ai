@@ -1,5 +1,5 @@
-from flask import Blueprint, request
-from sqlalchemy.exc import IntegrityError
+from flask import Blueprint, current_app, request
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
@@ -8,74 +8,135 @@ from flask_jwt_extended import (
     get_jwt_identity,
 )
 
-from ..extensions import db, bcrypt
+from ..extensions import db
 from chat_api.models import User, TokenBlocklist
 
-from ..utils.response_utils import api_ok, api_error_from_key, normalize_username
-from ..service.auth_validators import validate_username, validate_password
+from ..utils.response_utils import api_ok, api_error_from_key, normalize_email
+from ..service.auth_validators import validate_email
+from ..service.email_otp import request_signup_otp, verify_signup_otp
+from ..service.signup import complete_signup
+from ..service.signup_tokens import SIGNUP_PURPOSE, issue_signup_token
 
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
+
 auth_bp = Blueprint("auth", __name__)
 
 
-@auth_bp.route("/auth/register", methods=["POST"])
-@swag_from(doc("auth", "register.yml"))
-def register():
-    """
-    
-    """
-    data = request.get_json(silent=True) or {}
-    username = normalize_username(data.get("username"))
-    password = data.get("password") or ""
+def _db_unavailable_response(exc: Exception):
+    current_app.logger.exception("Database error during auth: %s", exc)
+    db.session.rollback()
+    return api_error_from_key("generic.network")
 
-    err = validate_username(username) or validate_password(password)
+
+def _token_payload(user: User) -> dict:
+    return {
+        "user": user.to_dict(),
+        "access_token": create_access_token(identity=str(user.user_id)),
+        "refresh_token": create_refresh_token(identity=str(user.user_id)),
+        "token_type": "Bearer",
+    }
+
+
+@auth_bp.route("/auth/request-otp", methods=["POST"])
+@swag_from(doc("auth", "request_otp.yml"))
+def request_otp():
+    data = request.get_json(silent=True) or {}
+    email = normalize_email(data.get("email"))
+
+    err = validate_email(email, required=True)
     if err:
         return api_error_from_key(err)
 
-    user = User(username=username)
-    user.set_password(password)
-
-    db.session.add(user)
     try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        return api_error_from_key("auth.usernameExists")
+        payload, error_key = request_signup_otp(email)
+    except (OperationalError, SQLAlchemyError) as exc:
+        return _db_unavailable_response(exc)
 
-    return api_ok(data={"user": user.to_dict()}, message="user created", http_status=201)
+    if error_key:
+        return api_error_from_key(error_key)
+
+    return api_ok(data=payload, message="verification code sent", http_status=200)
+
+
+@auth_bp.route("/auth/verify-otp", methods=["POST"])
+@swag_from(doc("auth", "verify_otp.yml"))
+def verify_otp():
+    data = request.get_json(silent=True) or {}
+    email = normalize_email(data.get("email"))
+    code = data.get("code") or data.get("otp") or ""
+
+    err = validate_email(email, required=True)
+    if err:
+        return api_error_from_key(err)
+
+    try:
+        _row, error_key = verify_signup_otp(email, code)
+    except (OperationalError, SQLAlchemyError) as exc:
+        return _db_unavailable_response(exc)
+
+    if error_key:
+        return api_error_from_key(error_key)
+
+    return api_ok(
+        data={"email": email, "signup_token": issue_signup_token(email)},
+        message="email verified",
+        http_status=200,
+    )
+
+
+@auth_bp.route("/auth/complete-signup", methods=["POST"])
+@swag_from(doc("auth", "complete_signup.yml"))
+def complete_signup_route():
+    data = request.get_json(silent=True) or {}
+    signup_token = data.get("signup_token") or ""
+    password = data.get("password") or ""
+    confirm_password = data.get("confirm_password")
+    if confirm_password is None:
+        confirm_password = data.get("confirm") or ""
+
+    try:
+        user, error_key = complete_signup(
+            signup_token=signup_token,
+            password=password,
+            confirm_password=confirm_password,
+        )
+    except (OperationalError, SQLAlchemyError) as exc:
+        return _db_unavailable_response(exc)
+
+    if error_key:
+        return api_error_from_key(error_key)
+
+    return api_ok(
+        data=_token_payload(user),
+        message="user created",
+        http_status=201,
+    )
 
 
 @auth_bp.route("/auth/login", methods=["POST"])
 @swag_from(doc("auth", "login.yml"))
 def login():
-    """
-    
-    """
-
-
     data = request.get_json(silent=True) or {}
-    username = normalize_username(data.get("username"))
+    email = normalize_email(data.get("email"))
     password = data.get("password") or ""
 
-    if not username or not password:
+    if not email or not password:
         return api_error_from_key("auth.credentialsRequired")
 
-    user = User.query.filter_by(username=username).first()
-    if not user or not user.check_password(password):
-      return api_error_from_key("auth.wrongUserInfo")
+    err = validate_email(email, required=True)
+    if err:
+        return api_error_from_key("auth.wrongUserInfo")
 
-
-    access_token = create_access_token(identity=str(user.user_id))
-    refresh_token = create_refresh_token(identity=str(user.user_id))
+    try:
+        user = User.query.filter_by(email=email).first()
+        if not user or not user.check_password(password):
+            return api_error_from_key("auth.wrongUserInfo")
+    except (OperationalError, SQLAlchemyError) as exc:
+        return _db_unavailable_response(exc)
 
     return api_ok(
-        data={
-            "user": user.to_dict(),
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "token_type": "Bearer",
-        },
+        data=_token_payload(user),
         message="login successful",
         http_status=200,
     )
@@ -85,11 +146,7 @@ def login():
 @swag_from(doc("auth", "refresh.yml"))
 @jwt_required(refresh=True)
 def refresh():
-    """
-    
-    """
-
-    user_id = get_jwt_identity()  # string
+    user_id = get_jwt_identity()
     new_access = create_access_token(identity=str(user_id))
 
     return api_ok(
@@ -103,18 +160,17 @@ def refresh():
 @swag_from(doc("auth", "logout.yml"))
 @jwt_required()
 def logout():
-    """
-    
-    """
-
     jwt_payload = get_jwt()
     jti = jwt_payload.get("jti")
     token_type = jwt_payload.get("type", "access")
-    user_id = int(get_jwt_identity())
 
     if not jti:
         return api_error_from_key("auth.invalidTokenPayload")
 
+    if jwt_payload.get("purpose") == SIGNUP_PURPOSE:
+        return api_error_from_key("auth.invalidToken")
+
+    user_id = int(get_jwt_identity())
     db.session.add(TokenBlocklist(jti=jti, token_type=token_type, user_id=user_id))
     db.session.commit()
 

@@ -31,13 +31,20 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
     "auth.invalidToken": ErrorEntry(1002, 401, "Invalid authentication token"),
     "auth.tokenExpired": ErrorEntry(1003, 401, "Token expired"),
     "auth.tokenRevoked": ErrorEntry(1004, 401, "Token revoked"),
-    "auth.usernameExists": ErrorEntry(1005, 409, "Username already exists"),
-    "auth.credentialsRequired": ErrorEntry(1006, 400, "Username and password are required"),
-    "auth.wrongUserInfo": ErrorEntry(1007, 401, "Invalid username or password"),
+    "auth.emailExists": ErrorEntry(1005, 409, "Email already registered"),
+    "auth.credentialsRequired": ErrorEntry(1006, 400, "Email and password are required"),
+    "auth.wrongUserInfo": ErrorEntry(1007, 401, "Invalid email or password"),
     "auth.invalidTokenPayload": ErrorEntry(1008, 401, "Invalid token payload"),
     "auth.invalidUser": ErrorEntry(1009, 401, "Invalid user or token expired"),
     "auth.adminRequired": ErrorEntry(1010, 403, "Access denied: admin role required"),
     "auth.wrongCurrentPassword": ErrorEntry(1011, 401, "Current password is incorrect"),
+    "auth.otpInvalid": ErrorEntry(1012, 400, "Invalid verification code"),
+    "auth.otpExpired": ErrorEntry(1013, 400, "Verification code has expired"),
+    "auth.otpTooManyAttempts": ErrorEntry(1014, 429, "Too many verification attempts"),
+    "auth.otpResendCooldown": ErrorEntry(1015, 429, "Please wait before requesting another code"),
+    "auth.signupTokenInvalid": ErrorEntry(1016, 401, "Signup session is invalid or expired"),
+    "auth.passwordMismatch": ErrorEntry(1017, 400, "Password confirmation does not match"),
+    "auth.emailSendFailed": ErrorEntry(1018, 503, "Failed to send verification email"),
 
     # ── Validation 2xxx (generic + domain) ─────────────────────
     "validation.entryRequired": ErrorEntry(2001, 400, "{entry} is required"),
@@ -146,7 +153,7 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
 
     # ── Users / admin / bookmarks / landing 8xxx ───────────────
     "users.notFound": ErrorEntry(8001, 404, "User not found"),
-    "users.usernameTaken": ErrorEntry(8002, 409, "Username already taken"),
+    "users.emailImmutable": ErrorEntry(8002, 400, "Email cannot be changed"),
     "users.emailExists": ErrorEntry(8003, 409, "Email already exists"),
     "users.phoneExists": ErrorEntry(8004, 409, "Phone number already exists"),
     "users.duplicateData": ErrorEntry(8005, 409, "Duplicate data detected"),

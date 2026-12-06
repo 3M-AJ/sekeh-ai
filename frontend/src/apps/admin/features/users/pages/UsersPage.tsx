@@ -46,13 +46,10 @@ export default function AdminUsersPage() {
 			}>
 			<AdminTable
 				isPending={isPending}
-				hideOnMobile={[1, 2, 4]}
+				hideOnMobile={[1, 3]}
 				headers={
 					<>
 						<th className="p-3 text-end font-semibold">
-							{t("admin.columnUsername")}
-						</th>
-						<th className="p-3 text-end font-semibold max-md:hidden">
 							{t("admin.columnEmail")}
 						</th>
 						<th className="p-3 text-end font-semibold max-md:hidden">
@@ -70,7 +67,7 @@ export default function AdminUsersPage() {
 				empty={
 					!isPending && users.length === 0 ? (
 						<tr>
-							<td colSpan={6}>
+							<td colSpan={5}>
 								<EmptyState
 									message={t("admin.usersEmpty")}
 									icon={Users}
@@ -84,9 +81,8 @@ export default function AdminUsersPage() {
 					<tr
 						key={u.user_id}
 						className="border-t border-border transition-colors duration-150 hover:bg-surface/50">
-						<td className="p-3 font-medium text-primary-text">{u.username}</td>
-						<td className="p-3 text-text-muted max-md:hidden">
-							{u.email ?? t("jobs.emptyValue")}
+						<td className="p-3 font-medium text-primary-text" dir="ltr">
+							{u.email}
 						</td>
 						<td className="p-3 text-text-muted max-md:hidden">
 							{u.phone_number ?? t("jobs.emptyValue")}
@@ -109,7 +105,7 @@ export default function AdminUsersPage() {
 						<td className="p-3">
 							<DeleteUserDialog
 								id={u.user_id}
-								username={u.username}
+								email={u.email}
 								onDeleted={handleDeleted}
 							/>
 						</td>

@@ -41,14 +41,14 @@ export default function LoginPage() {
 				}}
 				className="flex flex-col gap-5 text-primary-text">
 				<Input
-					label={t("auth.login.usernameOrEmailLabel")}
-					value={form.username}
-					onChange={(event) => handleChange("username", event.target.value)}
-					onBlur={() => markTouched("username")}
-					autoComplete="username"
-					maxLength={40}
-					error={touched.username ? validationErrors.username : undefined}
-					placeholder={t("auth.login.usernameOrEmailPlaceholder")}
+					label={t("auth.login.emailLabel")}
+					type="email"
+					value={form.email}
+					onChange={(event) => handleChange("email", event.target.value)}
+					onBlur={() => markTouched("email")}
+					autoComplete="email"
+					error={touched.email ? validationErrors.email : undefined}
+					placeholder={t("auth.login.emailPlaceholder")}
 				/>
 
 				<PasswordInput

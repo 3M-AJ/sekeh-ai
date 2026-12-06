@@ -81,7 +81,6 @@ def get_users():
             like = f"%{q}%"
             query = query.filter(
                 or_(
-                    User.username.ilike(like),
                     User.email.ilike(like),
                     User.phone_number.ilike(like),
                 )

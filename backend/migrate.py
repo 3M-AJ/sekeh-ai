@@ -16,6 +16,7 @@ from config import Config
 
 MIGRATIONS = [
     "001_independent_modes_and_wallet",
+    "002_email_otp_auth",
 ]
 
 

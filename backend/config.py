@@ -70,6 +70,28 @@ class Config:
     JWT_HEADER_TYPE = "Bearer"
 
     # =========================
+    # Email / OTP signup
+    # =========================
+    # EMAIL_MODE=dev logs the OTP and returns it as `dev_otp` in API responses.
+    # EMAIL_MODE=resend sends via Resend when RESEND_API_KEY and EMAIL_FROM are set.
+    EMAIL_MODE = (os.getenv("EMAIL_MODE") or "dev").strip().lower()
+    RESEND_API_KEY = os.getenv("RESEND_API_KEY") or ""
+    EMAIL_FROM = os.getenv("EMAIL_FROM") or ""
+    # Resend published template id or alias (e.g. signup-otp)
+    RESEND_OTP_TEMPLATE_ID = (
+        os.getenv("RESEND_OTP_TEMPLATE_ID") or "signup-otp"
+    ).strip()
+    OTP_LENGTH = _env_int("OTP_LENGTH", 6)
+    OTP_TTL_SECONDS = _env_int("OTP_TTL_SECONDS", 600)
+    OTP_MAX_ATTEMPTS = _env_int("OTP_MAX_ATTEMPTS", 5)
+    OTP_RESEND_SECONDS = _env_int("OTP_RESEND_SECONDS", 60)
+    SIGNUP_TOKEN_MINUTES = _env_int("SIGNUP_TOKEN_MINUTES", 15)
+    # When true, /auth/request-otp issues a signup_token immediately (no email/OTP).
+    SKIP_SIGNUP_OTP = (
+        os.getenv("SKIP_SIGNUP_OTP", "false").strip().lower() == "true"
+    )
+
+    # =========================
     # OpenAI-compatible Chat LLM
     # =========================
     LLM_BASE_URL = os.getenv("LLM_BASE_URL")

@@ -4,13 +4,20 @@
 		"invalidToken": "Invalid authentication token",
 		"tokenExpired": "Token expired",
 		"tokenRevoked": "Token revoked",
-		"usernameExists": "Username already exists",
-		"credentialsRequired": "Username and password are required",
-		"wrongUserInfo": "Invalid username or password",
+		"emailExists": "Email already registered",
+		"credentialsRequired": "Email and password are required",
+		"wrongUserInfo": "Invalid email or password",
 		"invalidTokenPayload": "Invalid token payload",
 		"invalidUser": "Invalid user or token expired",
 		"adminRequired": "Access denied: admin role required",
-		"wrongCurrentPassword": "Current password is incorrect"
+		"wrongCurrentPassword": "Current password is incorrect",
+		"otpInvalid": "Invalid verification code",
+		"otpExpired": "Verification code has expired",
+		"otpTooManyAttempts": "Too many verification attempts",
+		"otpResendCooldown": "Please wait before requesting another code",
+		"signupTokenInvalid": "Signup session is invalid or expired",
+		"passwordMismatch": "Password confirmation does not match",
+		"emailSendFailed": "Failed to send verification email"
 	},
 	"validation": {
 		"entryRequired": "{{entry}} is required",
@@ -119,7 +126,7 @@
 	},
 	"users": {
 		"notFound": "User not found",
-		"usernameTaken": "Username already taken",
+		"emailImmutable": "Email cannot be changed",
 		"emailExists": "Email already exists",
 		"phoneExists": "Phone number already exists",
 		"duplicateData": "Duplicate data detected",

@@ -1,72 +1,57 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
 
-// Services
-import { authAPI } from "@/apps/user/features/auth/service/authService";
+import { useSignupEmailStep } from "@/apps/user/features/auth/hooks/useSignupEmailStep";
+import { useSignupOtpStep } from "@/apps/user/features/auth/hooks/useSignupOtpStep";
+import { useSignupPasswordStep } from "@/apps/user/features/auth/hooks/useSignupPasswordStep";
+import { SKIP_SIGNUP_OTP } from "@/apps/user/features/auth/lib/signupFlags";
 
-// Hooks
-import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
-
-// Utils
-import {
-	getPasswordError,
-	getUsernameError,
-	sanitizeText,
-} from "@/shared/lib/formValidation";
-import i18n from "@/shared/i18n";
-
-export interface SignupForm {
-	username: string;
-	password: string;
-	confirm: string;
-}
-
-type TouchedFields = Partial<Record<keyof SignupForm, boolean>>;
+export type SignupStep = "email" | "otp" | "password";
 
 export function useSignupPage() {
-	const [form, setForm] = useState<SignupForm>({
-		username: "",
-		password: "",
-		confirm: "",
+	const [step, setStep] = useState<SignupStep>("email");
+	const [email, setEmail] = useState("");
+	const [signupToken, setSignupToken] = useState("");
+	const skipOtp = SKIP_SIGNUP_OTP;
+	const totalSteps = skipOtp ? 2 : 3;
+
+	const otpStep = useSignupOtpStep({
+		email,
+		onVerified: (token) => {
+			setSignupToken(token);
+			setStep("password");
+		},
 	});
-	const [touched, setTouched] = useState<TouchedFields>({});
-	const navigate = useNavigate();
-	const { mutate, isPending } = useCustomMutation(authAPI.register, {
-		onSuccess: () => navigate("/chats"),
+
+	const emailStep = useSignupEmailStep({
+		email,
+		onEmailChange: setEmail,
+		onCodeSent: (payload) => {
+			if (payload.otp_skipped && payload.signup_token) {
+				setSignupToken(payload.signup_token);
+				setStep("password");
+				return;
+			}
+			otpStep.reset();
+			otpStep.beginCooldown();
+			setStep("otp");
+		},
 	});
-	const validationErrors = {
-		username: getUsernameError(form.username),
-		password: getPasswordError(form.password),
-		confirm: !form.confirm
-			? i18n.t("auth.signup.confirmRequired")
-			: form.password !== form.confirm
-				? i18n.t("auth.signup.confirmMismatch")
-				: "",
-	};
-	const isFormValid = Object.values(validationErrors).every((error) => !error);
-	const handleChange = <K extends keyof SignupForm>(
-		key: K,
-		value: SignupForm[K],
-	) => setForm((current) => ({ ...current, [key]: value }));
-	const markTouched = (key: keyof SignupForm) =>
-		setTouched((current) => ({ ...current, [key]: true }));
-	const handleSubmit = () => {
-		setTouched({ username: true, password: true, confirm: true });
-		if (!isFormValid || isPending) return;
-		mutate({
-			username: sanitizeText(form.username),
-			password: form.password,
-		});
-	};
+
+	const passwordStep = useSignupPasswordStep({ signupToken });
+
+	const stepIndex =
+		step === "email" ? 1 : step === "password" ? totalSteps : 2;
+	const isPending =
+		emailStep.isPending || otpStep.isPending || passwordStep.isPending;
 
 	return {
-		form,
-		touched,
-		validationErrors,
-		isFormValid,
+		step,
+		stepIndex,
+		totalSteps,
+		skipOtp,
 		isPending,
-		handleChange,
-		markTouched,
-		handleSubmit,
+		emailStep,
+		otpStep,
+		passwordStep,
 	};
 }

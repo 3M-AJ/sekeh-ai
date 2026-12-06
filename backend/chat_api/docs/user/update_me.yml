@@ -5,9 +5,8 @@ tags:
   - Users
 summary: Update authenticated user profile
 description: >
-  Allows updating username, email, and phone number.
-  All fields are optional but must pass validation.
-  Uniqueness constraints are enforced.
+  Allows updating phone_number. Email is immutable without a future
+  re-verification flow. Username is no longer supported.
 
 security:
   - BearerAuth: []
@@ -18,12 +17,6 @@ parameters:
     schema:
       type: object
       properties:
-        username:
-          type: string
-          example: mohammad_new
-        email:
-          type: string
-          example: example@gmail.com
         phone_number:
           type: string
           example: +989123456789
@@ -32,8 +25,8 @@ responses:
   200:
     description: Profile updated successfully
   400:
-    description: Validation error
+    description: Validation error or email change rejected
   404:
     description: User not found
   409:
-    description: Duplicate username/email/phone
+    description: Duplicate phone
