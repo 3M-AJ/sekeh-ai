@@ -11,20 +11,20 @@ import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
 // Utils
 import { addTokens } from "@/shared/lib/authTokens";
 import {
+	getEmailError,
 	getPasswordError,
-	getUsernameError,
 	sanitizeText,
 } from "@/shared/lib/formValidation";
 
 export interface LoginForm {
-	username: string;
+	email: string;
 	password: string;
 }
 
 type TouchedFields = Partial<Record<keyof LoginForm, boolean>>;
 
 export function useLoginPage() {
-	const [form, setForm] = useState<LoginForm>({ username: "", password: "" });
+	const [form, setForm] = useState<LoginForm>({ email: "", password: "" });
 	const [touched, setTouched] = useState<TouchedFields>({});
 	const { setProfile } = useProfile();
 	const navigate = useNavigate();
@@ -37,7 +37,7 @@ export function useLoginPage() {
 		},
 	});
 	const validationErrors = {
-		username: getUsernameError(form.username, { allowEmail: true }),
+		email: getEmailError(form.email),
 		password: getPasswordError(form.password),
 	};
 	const isFormValid = Object.values(validationErrors).every((error) => !error);
@@ -48,10 +48,10 @@ export function useLoginPage() {
 	const markTouched = (key: keyof LoginForm) =>
 		setTouched((current) => ({ ...current, [key]: true }));
 	const handleSubmit = () => {
-		setTouched({ username: true, password: true });
+		setTouched({ email: true, password: true });
 		if (!isFormValid || isPending) return;
 		mutate({
-			username: sanitizeText(form.username),
+			email: sanitizeText(form.email).toLowerCase(),
 			password: form.password,
 		});
 	};

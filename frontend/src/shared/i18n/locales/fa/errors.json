@@ -4,13 +4,20 @@
 		"invalidToken": "توکن احراز هویت نامعتبر است",
 		"tokenExpired": "توکن منقضی شده است",
 		"tokenRevoked": "توکن باطل شده است",
-		"usernameExists": "این نام کاربری قبلاً ثبت شده است",
-		"credentialsRequired": "نام کاربری و رمز عبور الزامی است",
-		"wrongUserInfo": "نام کاربری یا رمز عبور اشتباه است",
+		"emailExists": "این ایمیل قبلاً ثبت شده است",
+		"credentialsRequired": "ایمیل و رمز عبور الزامی است",
+		"wrongUserInfo": "ایمیل یا رمز عبور اشتباه است",
 		"invalidTokenPayload": "اطلاعات توکن نامعتبر است",
 		"invalidUser": "کاربر نامعتبر است یا توکن منقضی شده",
 		"adminRequired": "دسترسی مجاز نیست: نقش ادمین لازم است",
-		"wrongCurrentPassword": "رمز عبور فعلی اشتباه است"
+		"wrongCurrentPassword": "رمز عبور فعلی اشتباه است",
+		"otpInvalid": "کد تأیید نامعتبر است",
+		"otpExpired": "کد تأیید منقضی شده است",
+		"otpTooManyAttempts": "تعداد تلاش‌های تأیید بیش از حد مجاز است",
+		"otpResendCooldown": "لطفاً قبل از درخواست کد جدید کمی صبر کنید",
+		"signupTokenInvalid": "جلسه ثبت‌نام نامعتبر یا منقضی شده است",
+		"passwordMismatch": "تأیید رمز عبور با رمز عبور یکسان نیست",
+		"emailSendFailed": "ارسال ایمیل تأیید ناموفق بود"
 	},
 	"validation": {
 		"entryRequired": "{{entry}} الزامی است",
@@ -119,7 +126,7 @@
 	},
 	"users": {
 		"notFound": "کاربر یافت نشد",
-		"usernameTaken": "این نام کاربری قبلاً گرفته شده است",
+		"emailImmutable": "ایمیل قابل تغییر نیست",
 		"emailExists": "این ایمیل قبلاً ثبت شده است",
 		"phoneExists": "این شماره تلفن قبلاً ثبت شده است",
 		"duplicateData": "داده تکراری شناسایی شد",

@@ -1,15 +1,35 @@
 import { api, type ApiResponse } from "@/shared/api/client";
 import type {
 	AuthVariables,
+	CompleteSignupPayload,
 	LoginReturn,
+	RequestOtpPayload,
+	RequestOtpReturn,
 	SignupReturn,
+	VerifyOtpPayload,
+	VerifyOtpReturn,
 } from "@/apps/user/features/auth/types";
 
 const authNameSpace = "/auth";
 
 export const authAPI = {
-	register: (payload: AuthVariables) =>
-		api.post<ApiResponse<SignupReturn>>(`${authNameSpace}/register`, payload),
+	requestOtp: (payload: RequestOtpPayload) =>
+		api.post<ApiResponse<RequestOtpReturn>>(
+			`${authNameSpace}/request-otp`,
+			payload,
+		),
+
+	verifyOtp: (payload: VerifyOtpPayload) =>
+		api.post<ApiResponse<VerifyOtpReturn>>(
+			`${authNameSpace}/verify-otp`,
+			payload,
+		),
+
+	completeSignup: (payload: CompleteSignupPayload) =>
+		api.post<ApiResponse<SignupReturn>>(
+			`${authNameSpace}/complete-signup`,
+			payload,
+		),
 
 	login: (payload: AuthVariables) =>
 		api.post<ApiResponse<LoginReturn>>(`${authNameSpace}/login`, payload),

@@ -47,8 +47,8 @@ export default function ProfilePage() {
 								<Sparkles className="size-15 text-accent-soft" />
 							</div>
 						</div>
-						<p className="text-4xl font-semibold text-primary-text">
-							{profile?.username}
+						<p className="text-4xl font-semibold text-primary-text" dir="ltr">
+							{profile?.email}
 						</p>
 					</div>
 
