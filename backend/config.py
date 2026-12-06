@@ -86,6 +86,10 @@ class Config:
     OTP_MAX_ATTEMPTS = _env_int("OTP_MAX_ATTEMPTS", 5)
     OTP_RESEND_SECONDS = _env_int("OTP_RESEND_SECONDS", 60)
     SIGNUP_TOKEN_MINUTES = _env_int("SIGNUP_TOKEN_MINUTES", 15)
+    # When true, /auth/request-otp issues a signup_token immediately (no email/OTP).
+    SKIP_SIGNUP_OTP = (
+        os.getenv("SKIP_SIGNUP_OTP", "false").strip().lower() == "true"
+    )
 
     # =========================
     # OpenAI-compatible Chat LLM

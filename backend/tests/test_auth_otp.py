@@ -37,6 +37,31 @@ def test_signup_otp_flow_and_login(client, app):
     assert r.get_json()["data"]["user"]["email"] == email
 
 
+def test_skip_signup_otp_issues_token_without_email(client, app):
+    app.config["SKIP_SIGNUP_OTP"] = True
+    email = "skipotp@example.com"
+    password = "Pass1234!"
+
+    r = client.post("/api/auth/request-otp", json={"email": email})
+    assert r.status_code == 200, r.get_json()
+    data = r.get_json()["data"]
+    assert data["email"] == email
+    assert data["otp_skipped"] is True
+    assert data["signup_token"]
+    assert "dev_otp" not in data
+
+    r = client.post(
+        "/api/auth/complete-signup",
+        json={
+            "signup_token": data["signup_token"],
+            "password": password,
+            "confirm_password": password,
+        },
+    )
+    assert r.status_code == 201, r.get_json()
+    assert r.get_json()["data"]["user"]["email"] == email
+
+
 def test_request_otp_rejects_existing_email(client, create_user_and_headers):
     create_user_and_headers(email="taken@example.com")
     r = client.post("/api/auth/request-otp", json={"email": "taken@example.com"})

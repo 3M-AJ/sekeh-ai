@@ -3,6 +3,9 @@ Request signup OTP
 tags:
   - Auth
 summary: Send a one-time verification code to an email
+description: >
+  When SKIP_SIGNUP_OTP=true, skips email/OTP and returns signup_token with
+  otp_skipped=true so the client can continue directly to password setup.
 consumes:
   - application/json
 parameters:
@@ -19,7 +22,9 @@ parameters:
           example: user@example.com
 responses:
   200:
-    description: Verification code sent (includes dev_otp when EMAIL_MODE=dev)
+    description: >
+      Verification code sent (includes dev_otp when EMAIL_MODE=dev),
+      or signup_token when SKIP_SIGNUP_OTP is enabled
   400:
     description: Validation error
   409:

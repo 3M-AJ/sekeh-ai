@@ -47,6 +47,7 @@ def app():
             "JWT_SECRET_KEY": "test-jwt-secret",
             "SECRET_KEY": "test-app-secret",
             "EMAIL_MODE": "dev",
+            "SKIP_SIGNUP_OTP": False,
             "BILLING_MODE": "disabled",
             "JOB_SEARCH_COST_COINS": 10,
             "BILLING_PRICE_VERSION": "v1",

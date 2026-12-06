@@ -11,7 +11,7 @@ from flask import current_app
 from chat_api.extensions import db
 from chat_api.models import EmailOtp, User
 from chat_api.service.mailer import is_dev_email_mode, send_otp_email
-from chat_api.service.signup_tokens import SIGNUP_PURPOSE
+from chat_api.service.signup_tokens import SIGNUP_PURPOSE, issue_signup_token
 from chat_api.utils.response_utils import normalize_email
 
 PURPOSE_SIGNUP = SIGNUP_PURPOSE
@@ -55,16 +55,29 @@ def _cfg_int(name: str, default: int) -> int:
         return default
 
 
+def _skip_signup_otp_enabled() -> bool:
+    return bool(current_app.config.get("SKIP_SIGNUP_OTP"))
+
+
 def request_signup_otp(email: str) -> tuple[dict | None, str | None]:
     """
     Create/replace a signup OTP for email and send it.
 
     Returns (payload, error_key).
     payload may include dev_otp when EMAIL_MODE=dev.
+    When SKIP_SIGNUP_OTP is enabled, returns a signup_token immediately
+    (no email send / OTP storage).
     """
     email = normalize_email(email)
     if User.query.filter_by(email=email).first():
         return None, "auth.emailExists"
+
+    if _skip_signup_otp_enabled():
+        return {
+            "email": email,
+            "signup_token": issue_signup_token(email),
+            "otp_skipped": True,
+        }, None
 
     existing = (
         EmailOtp.query.filter_by(email=email, purpose=PURPOSE_SIGNUP)
