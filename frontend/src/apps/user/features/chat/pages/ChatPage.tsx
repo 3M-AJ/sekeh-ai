@@ -8,6 +8,8 @@ import {
 	FileText,
 	Flag,
 	HelpCircle,
+	MessageSquare,
+	PanelLeft,
 	Send,
 	SkipForward,
 	Square,
@@ -18,6 +20,7 @@ import { useTranslation } from "react-i18next";
 // Components
 import Message from "@/apps/user/features/chat/components/ChatMessage";
 import NewChatDialog from "@/apps/user/features/chat/components/NewChatDialog";
+import ResumeBuilderSidePanel from "@/apps/user/features/chat/components/ResumeBuilderSidePanel";
 import ResumeModal from "@/apps/user/features/resume/components/ResumePickerDialog";
 import { ChatMessagesSkeleton } from "@/shared/components/feedback/Skeleton";
 import Badge from "@/shared/components/ui/Badge";
@@ -26,6 +29,8 @@ import {
 	isChatModeDisabled,
 	modeBadgeVariant,
 } from "@/apps/user/features/chat/utils/modeBadge";
+import { toPersianDigits } from "@/apps/user/features/resume-builder/hooks/useResumeBuilder";
+import { cn } from "@/shared/lib/cn";
 
 // Hooks
 import { useChatPage } from "@/apps/user/features/chat/hooks";
@@ -72,6 +77,13 @@ export default function ChatPage() {
 		jobAttachment,
 		activeBilling,
 		interviewState,
+		resumeBuilderState,
+		mobileShowResumePanel,
+		setMobileShowResumePanel,
+		isSavingResumeForm,
+		downloadingFormat,
+		handleSaveResumeForm,
+		handleExportResume,
 		composerPlaceholder,
 		error,
 		setError,
@@ -88,36 +100,83 @@ export default function ChatPage() {
 		return <Navigate to="/chats" replace />;
 	}
 
-	return (
-		<div className="relative flex h-full flex-col">
-			{/* Header bar with Back + Mode badge + title */}
-			<menu className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/80 px-4 py-2.5">
-				<Link
-					to="/chats"
-					className="group flex items-center justify-center gap-1 rounded-lg border-2 border-primary-action bg-surface px-3 py-0.5 transition-all duration-150 hover:bg-primary-action">
-					<p className="text-[14px] font-semibold text-primary-action transition-all duration-150 group-hover:text-background">
-						{t("chat.back")}
-					</p>
-				</Link>
+	const isResumeBuilderMode = mode === "resume_builder";
 
-				<div dir="rtl" className="flex min-w-0 items-center gap-2">
-					<Badge variant={modeBadgeVariant(mode)} className="text-xs">
-						{t(`chat.modes.${mode}.title`, { defaultValue: mode })}
-					</Badge>
-					{chat?.title ? (
-						<span className="max-w-52 truncate text-sm font-semibold text-primary-text">
-							{chat.title}
-						</span>
-					) : null}
+	return (
+		<div className="relative flex h-full flex-col overflow-hidden">
+			{/* Header bar with Back + Mode badge + title */}
+			<menu className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/80 px-4 py-2.5">
+				<div className="flex flex-wrap items-center gap-2">
+					<Link
+						to="/chats"
+						className="group flex items-center justify-center gap-1 rounded-lg border-2 border-primary-action bg-surface px-3 py-0.5 transition-all duration-150 hover:bg-primary-action">
+						<p className="text-[14px] font-semibold text-primary-action transition-all duration-150 group-hover:text-background">
+							{t("chat.back")}
+						</p>
+					</Link>
+
+					<div dir="rtl" className="flex min-w-0 items-center gap-2">
+						<Badge variant={modeBadgeVariant(mode)} className="text-xs">
+							{t(`chat.modes.${mode}.title`, { defaultValue: mode })}
+						</Badge>
+						{chat?.title ? (
+							<span className="max-w-52 truncate text-sm font-semibold text-primary-text">
+								{chat.title}
+							</span>
+						) : null}
+					</div>
 				</div>
+
+				{isResumeBuilderMode ? (
+					<button
+						type="button"
+						onClick={() => setMobileShowResumePanel((v) => !v)}
+						className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-semibold text-primary-text hover:border-accent lg:hidden">
+						{mobileShowResumePanel ? (
+							<>
+								<MessageSquare className="size-3.5 text-accent" />
+								<span>{t("resumeBuilder.chat.backToChat")}</span>
+							</>
+						) : (
+							<>
+								<PanelLeft className="size-3.5 text-accent" />
+								<span>
+									{t("resumeBuilder.chat.panelToggle", {
+										percent: toPersianDigits(
+											Math.round(resumeBuilderState?.coverage_score ?? 0),
+										),
+									})}
+								</span>
+							</>
+						)}
+					</button>
+				) : null}
 			</menu>
 
+			<div
+				className={cn(
+					"min-h-0 flex-1 overflow-hidden",
+					isResumeBuilderMode
+						? "grid grid-cols-1 lg:grid-cols-12"
+						: "flex flex-col",
+				)}>
+				{/* Chat Column */}
+				<div
+					className={cn(
+						"flex min-h-0 flex-col overflow-hidden",
+						isResumeBuilderMode
+							? cn("lg:col-span-7", mobileShowResumePanel ? "hidden lg:flex" : "flex")
+							: "h-full flex-1",
+					)}>
 			{/* Messages stream */}
 			<div
 				ref={messagesContainerRef}
 				dir="ltr"
 				onScroll={handleMessagesScroll}
-				className="scrollbar-gray flex h-full flex-col gap-8 overflow-y-auto px-5 pb-5 pt-5 md:px-[18%]">
+				className={cn(
+					"scrollbar-gray flex h-full flex-col gap-8 overflow-y-auto px-5 pb-5 pt-5",
+					isResumeBuilderMode ? "md:px-6" : "md:px-[18%]",
+				)}>
 				{showLoadingMessages ? <ChatMessagesSkeleton /> : null}
 				{showEmptyState ? (
 					<Message
@@ -133,7 +192,22 @@ export default function ChatPage() {
 
 				{!showLoadingMessages &&
 				visibleMessages.length === 0 &&
+				isResumeBuilderMode ? (
+					<Message
+						message={{
+							message_id: "resume-builder-welcome",
+							role: "assistant",
+							content: t("resumeBuilder.chat.welcome"),
+							created_at: welcomeCreatedAt,
+							status: "sent",
+						}}
+					/>
+				) : null}
+
+				{!showLoadingMessages &&
+				visibleMessages.length === 0 &&
 				mode !== "general" &&
+				!isResumeBuilderMode &&
 				draft?.guidance ? (
 					<div
 						dir="rtl"
@@ -196,7 +270,10 @@ export default function ChatPage() {
 						event.preventDefault();
 						void handleFormSubmit();
 					}}
-					className="mx-5 mb-5 mt-2 flex flex-col gap-3 rounded-xl border border-border bg-background p-3 shadow-lg shadow-border transition-all duration-150 md:mx-[18%]">
+					className={cn(
+						"mx-5 mb-5 mt-2 flex flex-col gap-3 rounded-xl border border-border bg-background p-3 shadow-lg shadow-border transition-all duration-150",
+						isResumeBuilderMode ? "md:mx-6" : "md:mx-[18%]",
+					)}>
 					{/* Draft attachments & controls for job_search / interview */}
 					{isDraft && (mode === "job_search" || mode === "interview") ? (
 						<div dir="rtl" className="flex flex-col gap-2 border-b border-border/70 pb-3">
@@ -373,7 +450,7 @@ export default function ChatPage() {
 															job_id: j.job_id,
 														})
 													}
-													className="cursor-pointer rounded-lg border border-border bg-background p-2 text-right text-xs hover:border-accent">
+													className="cursor-pointer rounded-lg border border-border bg-background p-2 text-start text-xs hover:border-accent">
 													<p className="font-semibold text-primary-text">
 														{j.title}
 													</p>
@@ -487,7 +564,7 @@ export default function ChatPage() {
 					{error ? (
 						<p
 							dir="rtl"
-							className="text-right text-xs font-medium text-primary-red">
+							className="text-start text-xs font-medium text-primary-red">
 							{error}
 						</p>
 					) : null}
@@ -514,6 +591,15 @@ export default function ChatPage() {
 						<div className="flex shrink-0 items-center gap-2">
 							{mode === "general" ? (
 								<ResumeModal onSelectResume={legacyResumeSelect} />
+							) : isResumeBuilderMode ? (
+								<ResumeModal
+									onSelectResume={(rid) =>
+										void sendSpecialized({
+											action: "message",
+											import_resume_id: Number(rid),
+										})
+									}
+								/>
 							) : isDraft && (mode === "job_search" || mode === "interview") ? (
 								<ResumeModal
 									onSelectResume={(rid) =>
@@ -532,19 +618,60 @@ export default function ChatPage() {
 								aria-label={isBusy ? t("chat.stopAria") : t("chat.sendAria")}
 								className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-accent transition-all duration-150 hover:bg-accent-hover">
 								{isBusy ? (
-									<Square strokeWidth={1.5} className="size-4 text-white" />
+									<Square strokeWidth={1.5} className="size-4 text-on-accent" />
 								) : (
 									<Send
 										id="sendIcon"
 										strokeWidth={1.5}
-										className="me-px mt-0.5 size-4 -rotate-90 text-white"
+										className="me-px mt-0.5 size-4 -rotate-90 text-on-accent"
 									/>
 								)}
 							</button>
 						</div>
 					</div>
+					{isResumeBuilderMode ? (
+						<div
+							dir="rtl"
+							className="flex items-center justify-between text-[11px] text-text-muted">
+							<span>{t("resumeBuilder.chat.composerHint")}</span>
+							<span>
+								{t("resumeBuilder.chat.charCount", {
+									current: toPersianDigits(inputData.length),
+									max: toPersianDigits(20000),
+								})}
+							</span>
+						</div>
+					) : null}
 				</form>
 			)}
+				</div>
+
+				{/* Resume Builder Side Panel (Coverage %, 5-Node Breakdown, Deficiencies, Forms & Preview) */}
+				{isResumeBuilderMode ? (
+					<div
+						className={cn(
+							"min-h-0 overflow-hidden lg:col-span-5 lg:block",
+							mobileShowResumePanel ? "block h-full" : "hidden",
+						)}>
+						<ResumeBuilderSidePanel
+							state={resumeBuilderState}
+							isBusy={isBusy}
+							isSavingForm={isSavingResumeForm}
+							downloadingFormat={downloadingFormat}
+							onSaveForm={handleSaveResumeForm}
+							onConfirmResume={(title) =>
+								void sendSpecialized({
+									action: "confirm_resume",
+									...(title ? { title } : {}),
+								})
+							}
+							onExportJson={() => void handleExportResume("json")}
+							onExportPdf={() => void handleExportResume("pdf")}
+							onExportDocx={() => void handleExportResume("docx")}
+						/>
+					</div>
+				) : null}
+			</div>
 		</div>
 	);
 }

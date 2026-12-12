@@ -10,7 +10,12 @@
 		"invalidTokenPayload": "اطلاعات توکن نامعتبر است",
 		"invalidUser": "کاربر نامعتبر است یا توکن منقضی شده",
 		"adminRequired": "دسترسی مجاز نیست: نقش ادمین لازم است",
-		"wrongCurrentPassword": "رمز عبور فعلی اشتباه است"
+		"wrongCurrentPassword": "رمز عبور فعلی اشتباه است",
+		"googleTokenRequired": "توکن احراز هویت گوگل ارسال نشده است",
+		"googleNotConfigured": "ورود با گوگل روی سرور پیکربندی نشده است",
+		"googleTokenInvalid": "توکن گوگل نامعتبر یا منقضی شده است",
+		"googleEmailUnverified": "ایمیل حساب گوگل شما باید تایید شده باشد",
+		"googleAuthFailed": "ورود با گوگل با خطا مواجه شد. لطفاً دوباره تلاش کنید"
 	},
 	"validation": {
 		"entryRequired": "{{entry}} الزامی است",
@@ -63,12 +68,17 @@
 	},
 	"resume": {
 		"notFound": "رزومه یافت نشد",
+		"sessionNotFound": "نشست رزومه‌ساز یافت نشد یا منقضی شده است",
 		"invalidAction": "عملیات نامعتبر برای سازنده رزومه",
 		"contentRequired": "محتوا الزامی است",
 		"invalidResumeData": "داده‌های رزومه باید یک آبجکت باشد",
+		"sessionConflict": "یک پاسخ هم‌زمان دیگر روی این نشست ثبت شده است. لطفاً وضعیت نشست را بازخوانی کنید",
+		"validationFailed": "اطلاعات ورودی رزومه‌ساز معتبر نیست",
 		"infoIncomplete": "اطلاعات رزومه ناقص است",
 		"invalidLlmOutput": "خروجی سازنده رزومه نامعتبر است",
-		"builderError": "خطا در پردازش سازنده رزومه"
+		"builderError": "خطا در پردازش سازنده رزومه",
+		"llmTimeout": "پاسخ سرویس هوش مصنوعی با وقفه زمانی مواجه شد. لطفاً دوباره تلاش کنید",
+		"exportRenderFailed": "خطا در تولید فایل خروجی رزومه"
 	},
 	"jobsearch": {
 		"alreadyCompleted": "این جستجوی شغل قبلاً تکمیل شده است. برای جستجوی جدید چت تازه‌ای بسازید",

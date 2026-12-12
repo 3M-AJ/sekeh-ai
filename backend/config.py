@@ -2,7 +2,7 @@ import os
 from datetime import timedelta
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 
 def _env_int(name: str, default: int) -> int:
@@ -70,6 +70,11 @@ class Config:
     JWT_HEADER_TYPE = "Bearer"
 
     # =========================
+    # Google OAuth (Gmail Login)
+    # =========================
+    GOOGLE_CLIENT_ID = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+
+    # =========================
     # OpenAI-compatible Chat LLM
     # =========================
     LLM_BASE_URL = os.getenv("LLM_BASE_URL")
@@ -124,6 +129,18 @@ class Config:
     MAX_RESUME_TEXT_CHARS = _env_int("MAX_RESUME_TEXT_CHARS", 12000)
     MAX_MANUAL_JOB_TITLE_CHARS = _env_int("MAX_MANUAL_JOB_TITLE_CHARS", 200)
     MAX_MANUAL_JOB_DESC_CHARS = _env_int("MAX_MANUAL_JOB_DESC_CHARS", 8000)
+
+    # =========================
+    # Resume Builder
+    # =========================
+    RESUME_BUILDER_MAX_INPUT_CHARS = _env_int("RESUME_BUILDER_MAX_INPUT_CHARS", 20000)
+    RESUME_BUILDER_LLM_MAX_CHARS = _env_int("RESUME_BUILDER_LLM_MAX_CHARS", 12000)
+    RESUME_BUILDER_MAX_QUESTIONS = _env_int("RESUME_BUILDER_MAX_QUESTIONS", 8)
+    RESUME_BUILDER_SESSION_TTL_SECONDS = _env_int("RESUME_BUILDER_SESSION_TTL_SECONDS", 86400)
+    RESUME_BUILDER_LLM_TIMEOUT = _env_int("RESUME_BUILDER_LLM_TIMEOUT", 150)
+    RESUME_BUILDER_LLM_MAX_RETRIES = _env_int("RESUME_BUILDER_LLM_MAX_RETRIES", 2)
+    RESUME_BUILDER_LLM_MAX_TOKENS = _env_int("RESUME_BUILDER_LLM_MAX_TOKENS", 3000)
+    RESUME_FONT_PATH = (os.getenv("RESUME_FONT_PATH") or "").strip()
 
     # Explicit dev/test static mock flag (disabled by default)
     ALLOW_DEV_STATIC_MOCK = (

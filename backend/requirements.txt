@@ -14,4 +14,9 @@ setuptools
 fpdf2
 arabic-reshaper
 python-bidi
+pydantic==2.14.4
+email-validator==2.4.0
+hazm==0.12.1
+reportlab==4.5.1
+python-docx>=1.1,<2.0
 pytest

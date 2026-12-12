@@ -99,6 +99,7 @@ def create_app(config_overrides: dict | None = None):
     from .routes.landing import landing_bp
     from .routes.admin import admin_bp
     from .routes.resume import resume_bp
+    from .routes.resume_builder import resume_builder_bp
     from .routes.users import users_bp
     from .routes.bookmark import bookmark_bp
     from .routes.jobs import jobs_bp
@@ -109,6 +110,7 @@ def create_app(config_overrides: dict | None = None):
     app.register_blueprint(landing_bp, url_prefix="/api")
     app.register_blueprint(admin_bp, url_prefix="/api")
     app.register_blueprint(resume_bp, url_prefix="/api")
+    app.register_blueprint(resume_builder_bp, url_prefix="/api")
     app.register_blueprint(users_bp, url_prefix="/api")
     app.register_blueprint(bookmark_bp, url_prefix="/api")
     app.register_blueprint(jobs_bp, url_prefix="/api")

@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Route } from "react-router";
+import { Navigate, Route } from "react-router";
 import UserLayout from "@/apps/user/layouts/UserLayout";
 import AuthLayout from "@/shared/components/layout/AuthLayout";
 
@@ -21,9 +21,6 @@ const ResumePage = lazy(
 const LoginPage = lazy(
 	() => import("@/apps/user/features/auth/pages/LoginPage"),
 );
-const SignupPage = lazy(
-	() => import("@/apps/user/features/auth/pages/SignupPage"),
-);
 const ContactPage = lazy(
 	() => import("@/apps/user/features/contact/pages/ContactPage"),
 );
@@ -36,8 +33,9 @@ export const userRouteElements = (
 		<Route index element={<LandingPage />} />
 
 		<Route path="auth" element={<AuthLayout />}>
+			<Route index element={<Navigate to="login" replace />} />
 			<Route path="login" element={<LoginPage />} />
-			<Route path="signup" element={<SignupPage />} />
+			<Route path="signup" element={<Navigate to="/auth/login" replace />} />
 		</Route>
 
 		<Route element={<UserLayout />}>

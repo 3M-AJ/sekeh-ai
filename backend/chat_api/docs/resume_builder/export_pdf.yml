@@ -1,0 +1,27 @@
+Export Resume Builder session as PDF
+---
+tags:
+  - ResumeBuilder
+summary: Export structured resume as an RTL Persian PDF binary file
+description: >
+  GET /api/resume-builder/sessions/{session_id}/export/pdf — تولید و دانلود فایل باینری PDF
+  راست‌به‌چپ فارسی با فونت وزیرمتن از داده‌های ساختاریافته نشست، بدون فراخوانی مجدد LLM.
+security:
+  - BearerAuth: []
+produces:
+  - application/pdf
+parameters:
+  - in: path
+    name: session_id
+    type: string
+    required: true
+    description: UUID of the resume builder session
+responses:
+  200:
+    description: Binary PDF file attachment with Content-Disposition header
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Session not found, expired, or owned by another user
+  500:
+    description: PDF rendering error

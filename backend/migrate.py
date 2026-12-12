@@ -16,6 +16,8 @@ from config import Config
 
 MIGRATIONS = [
     "001_independent_modes_and_wallet",
+    "002_google_oauth_users",
+    "003_resume_builder_sessions",
 ]
 
 

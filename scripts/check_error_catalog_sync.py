@@ -17,8 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def load_catalog_keys() -> set[str]:
     catalog_path = ROOT / "backend" / "chat_api" / "errors" / "catalog.py"
     spec = importlib.util.spec_from_file_location("error_catalog", catalog_path)
-    mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
     return set(mod.ERROR_CATALOG.keys())
 

@@ -1,0 +1,47 @@
+Export Resume Builder session as JSON
+---
+tags:
+  - ResumeBuilder
+summary: Export structured resume, gap analysis, and coverage graph as JSON
+description: >
+  GET /api/resume-builder/sessions/{session_id}/export/json — دریافت خروجی JSON داده‌های
+  ساختاریافته نشست و تحلیل نواقص بدون فراخوانی مجدد LLM.
+security:
+  - BearerAuth: []
+produces:
+  - application/json
+parameters:
+  - in: path
+    name: session_id
+    type: string
+    required: true
+    description: UUID of the resume builder session
+responses:
+  200:
+    description: Structured resume JSON payload
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 200
+        message:
+          type: string
+          example: "ok"
+        data:
+          type: object
+          properties:
+            session_id:
+              type: string
+            resume:
+              type: object
+            analysis:
+              type: object
+            graph:
+              type: object
+            rendered_text:
+              type: string
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Session not found, expired, or owned by another user

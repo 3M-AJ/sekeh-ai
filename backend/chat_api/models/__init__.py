@@ -5,6 +5,7 @@ from .token_blocklist import TokenBlocklist
 from .job import Job
 from .company import Company
 from .resume import Resume
+from .resume_builder_session import ResumeBuilderSession
 from .job_card import JobCard
 from .bookmark import Bookmark
 from .workflow import ChatWorkflowContext, WorkflowOperation, IdempotencyRecord

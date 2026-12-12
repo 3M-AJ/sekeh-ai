@@ -23,9 +23,7 @@ from chat_api.models.user import User
 from chat_api.utils.response_utils import api_ok, api_error_from_key
 from chat_api.service.auth_validators import (
     validate_username,
-    validate_email,
     validate_phone_number,
-    validate_password,
 )
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
@@ -77,7 +75,6 @@ def update_me():
     data = request.get_json(silent=True) or {}
 
     new_username = data.get("username")
-    new_email = data.get("email")
     new_phone = data.get("phone_number")
 
     # --------------------------------------------------------
@@ -93,20 +90,6 @@ def update_me():
             return api_error_from_key("users.usernameTaken")
 
         user.username = new_username
-
-    # --------------------------------------------------------
-    # Email Update
-    # --------------------------------------------------------
-    if new_email:
-        err = validate_email(new_email)
-        if err:
-            return api_error_from_key(err)
-
-        existing_email = User.query.filter_by(email=new_email).first()
-        if existing_email and existing_email.user_id != user.user_id:
-            return api_error_from_key("users.emailExists")
-
-        user.email = new_email
 
     # --------------------------------------------------------
     # Phone Update
@@ -134,49 +117,6 @@ def update_me():
     except Exception:
         db.session.rollback()
         return api_error_from_key("users.updateFailed")
-
-
-# ============================================================
-#                       CHANGE PASSWORD
-# ============================================================
-
-@users_bp.route("/user/me/password", methods=["PATCH"])
-@swag_from(doc("user", "change_password.yml"))
-@jwt_required()
-def change_password():
-    """
-    
-    """
-
-    user_id = int(get_jwt_identity())
-    user = db.session.get(User, user_id)
-
-    if not user:
-        return api_error_from_key("users.notFound")
-
-    data = request.get_json(silent=True) or {}
-    current_password = data.get("current_password")
-    new_password = data.get("new_password")
-
-    if not current_password or not new_password:
-        return api_error_from_key("validation.passwordsRequired")
-
-    if not user.check_password(current_password):
-        return api_error_from_key("auth.wrongCurrentPassword")
-
-    # Validate new password
-    err = validate_password(new_password)
-    if err:
-        return api_error_from_key(err)
-
-    user.set_password(new_password)
-
-    try:
-        db.session.commit()
-        return api_ok(message="Password changed successfully")
-    except Exception:
-        db.session.rollback()
-        return api_error_from_key("users.passwordUpdateFailed")
 
 
 # ============================================================

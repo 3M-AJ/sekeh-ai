@@ -1,0 +1,28 @@
+tags:
+  - Auth
+summary: Sign in or sign up with Google
+description: Authenticates a user via a verified Google OAuth access_token or id_token. Automatically creates a new user account on first sign-in.
+parameters:
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      properties:
+        access_token:
+          type: string
+          description: Google OAuth 2.0 access token from Google Identity Services
+        id_token:
+          type: string
+          description: Google OIDC ID token (JWT credential)
+responses:
+  200:
+    description: Login or registration successful
+  400:
+    description: Missing Google token
+  401:
+    description: Invalid or expired Google token
+  403:
+    description: Google account email is not verified
+  503:
+    description: Google OAuth is not configured on the server

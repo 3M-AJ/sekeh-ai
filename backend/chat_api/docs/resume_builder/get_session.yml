@@ -1,0 +1,93 @@
+Get Resume Builder session
+---
+tags:
+  - ResumeBuilder
+summary: Retrieve the current state of an owned Resume Builder session
+description: >
+  GET /api/resume-builder/sessions/{session_id} — بازیابی وضعیت کامل نشست (داده‌های ساختاریافته،
+  نواقص، امتیاز پوشش، تاریخچه پرسش‌وپاسخ و سوال جاری) برای بازگردانی پس از رفرش صفحه.
+security:
+  - BearerAuth: []
+produces:
+  - application/json
+parameters:
+  - in: path
+    name: session_id
+    type: string
+    required: true
+    description: UUID of the resume builder session
+responses:
+  200:
+    description: Current session state
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 200
+        message:
+          type: string
+          example: "ok"
+        data:
+          type: object
+          properties:
+            session_id:
+              type: string
+            status:
+              type: string
+            is_complete:
+              type: boolean
+            version:
+              type: integer
+            raw_text:
+              type: string
+            normalized_text:
+              type: string
+            structured_data:
+              type: object
+            gaps:
+              type: object
+            deficiencies:
+              type: array
+              items:
+                type: string
+            coverage_score:
+              type: number
+            coverage_graph:
+              type: object
+            current_question:
+              type: object
+              nullable: true
+            next_question:
+              type: string
+              nullable: true
+            qa_history:
+              type: array
+              items:
+                type: object
+            messages:
+              type: array
+              items:
+                type: object
+            question_count:
+              type: integer
+            max_questions:
+              type: integer
+            resume_id:
+              type: integer
+              nullable: true
+            rendered_preview:
+              type: string
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+            expires_at:
+              type: string
+              format: date-time
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Session not found, expired, or owned by another user

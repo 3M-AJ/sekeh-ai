@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PenBoxIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -22,7 +22,6 @@ import useProfile from "@/apps/user/features/profile/store/profileStore";
 // Utils
 import { toast } from "@/shared/lib/toast";
 import {
-	getEmailError,
 	getPhoneError,
 	getRequiredError,
 	parsePhoneNumber,
@@ -32,7 +31,6 @@ import {
 interface ProfileErrors {
 	username?: string;
 	phone_number?: string;
-	email?: string;
 }
 
 export default function EditProfileDialog({
@@ -44,10 +42,10 @@ export default function EditProfileDialog({
 	const { profile } = useProfile();
 	const { closeDialog } = useDialogContext();
 
+	const [syncedProfile, setSyncedProfile] = useState(profile);
 	const [form, setForm] = useState<UserForm>({
-		email: "",
-		phone_number: "",
-		username: "",
+		phone_number: profile?.phone_number ?? "",
+		username: profile?.username ?? "",
 	});
 	const [phoneInput, setPhoneInput] = useState(
 		profile?.phone_number ? String(profile.phone_number) : "",
@@ -61,18 +59,16 @@ export default function EditProfileDialog({
 		},
 	});
 
-	useEffect(() => {
-		if (profile) {
-			setForm({
-				email: profile.email ?? "",
-				phone_number: profile.phone_number ?? "",
-				username: profile.username ?? "",
-			});
-			setPhoneInput(
-				profile.phone_number ? String(profile.phone_number) : "",
-			);
-		}
-	}, [profile]);
+	if (profile && profile !== syncedProfile) {
+		setSyncedProfile(profile);
+		setForm({
+			phone_number: profile.phone_number ?? "",
+			username: profile.username ?? "",
+		});
+		setPhoneInput(
+			profile.phone_number ? String(profile.phone_number) : "",
+		);
+	}
 
 	const handleChange = <K extends keyof UserForm>(
 		key: K,
@@ -90,7 +86,6 @@ export default function EditProfileDialog({
 	const handleUpdate = () => {
 		const nextErrors: ProfileErrors = {};
 		const username = sanitizeText(form.username);
-		const email = sanitizeText(form.email ?? "");
 		const phoneValue = sanitizeText(phoneInput);
 		const parsedPhone = phoneValue ? parsePhoneNumber(phoneValue) : null;
 
@@ -99,8 +94,6 @@ export default function EditProfileDialog({
 				form.username,
 				t("profile.usernameLabel"),
 			);
-		const emailError = getEmailError(email);
-		if (emailError) nextErrors.email = emailError;
 		if (phoneValue) {
 			const phoneError = getPhoneError(phoneValue);
 			if (phoneError) nextErrors.phone_number = phoneError;
@@ -110,9 +103,7 @@ export default function EditProfileDialog({
 		if (Object.keys(nextErrors).length > 0) return;
 
 		mutate({
-			...form,
 			username,
-			email,
 			phone_number: parsedPhone,
 		});
 	};
@@ -157,10 +148,8 @@ export default function EditProfileDialog({
 				<div className="col-span-2 max-md:col-span-1">
 					<Input
 						label={t("profile.emailFieldLabel")}
-						placeholder={t("profile.emailPlaceholder")}
-						value={form.email ?? ""}
-						onChange={(e) => handleChange("email", e.target.value)}
-						error={errors.email}
+						value={profile?.email ?? ""}
+						disabled
 					/>
 				</div>
 			</form>

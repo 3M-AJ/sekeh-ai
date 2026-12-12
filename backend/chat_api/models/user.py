@@ -1,6 +1,5 @@
 from datetime import datetime, timezone
 from ..extensions import db
-from werkzeug.security import generate_password_hash, check_password_hash
 
 
 class User(db.Model):
@@ -8,30 +7,53 @@ class User(db.Model):
 
     user_id = db.Column(db.Integer, primary_key=True)
 
+    google_id = db.Column(
+        db.String(255),
+        unique=True,
+        nullable=True,
+        index=True,
+    )
+
     username = db.Column(
         db.String(255),
         unique=True,
         nullable=False,
-        index=True
+        index=True,
     )
 
     email = db.Column(
         db.String(255),
         unique=True,
         nullable=True,
-        index=True
+        index=True,
+    )
+
+    full_name = db.Column(
+        db.String(255),
+        nullable=True,
+    )
+
+    avatar_url = db.Column(
+        db.String(512),
+        nullable=True,
     )
 
     phone_number = db.Column(
         db.String(20),
         unique=True,
         nullable=True,
-        index=True
+        index=True,
+    )
+
+    auth_provider = db.Column(
+        db.String(32),
+        nullable=False,
+        default="google",
     )
 
     password_hash = db.Column(
         db.String(255),
-        nullable=False
+        nullable=True,
     )
 
     role = db.Column(
@@ -98,14 +120,11 @@ class User(db.Model):
             "user_id": self.user_id,
             "username": self.username,
             "email": self.email,
+            "full_name": self.full_name,
+            "avatar_url": self.avatar_url,
             "phone_number": self.phone_number,
+            "auth_provider": self.auth_provider or "google",
             "role": self.role,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
-
-    def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
-
-    def check_password(self, password):
-        return check_password_hash(self.password_hash, password)

@@ -8,4 +8,4 @@ load_dotenv()
 api = Blueprint('api', __name__)
 
 # ایمپورت کردن فایل‌های مربوط به مسیرها (auth.py و chat.py)
-from . import auth, chat, landing, resume, admin, users, message, bookmark
+from . import auth, chat, landing, resume, resume_builder, admin, users, message, bookmark

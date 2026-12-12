@@ -1,0 +1,38 @@
+Delete Resume Builder session
+---
+tags:
+  - ResumeBuilder
+summary: Delete an owned Resume Builder session
+description: >
+  DELETE /api/resume-builder/sessions/{session_id} — حذف نشست رزومه‌ساز متعلق به کاربر احراز هویت‌شده.
+security:
+  - BearerAuth: []
+produces:
+  - application/json
+parameters:
+  - in: path
+    name: session_id
+    type: string
+    required: true
+    description: UUID of the resume builder session
+responses:
+  200:
+    description: Session deleted successfully
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 200
+        message:
+          type: string
+          example: "نشست رزومه‌ساز حذف شد."
+        data:
+          type: object
+          properties:
+            session_id:
+              type: string
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Session not found, expired, or owned by another user

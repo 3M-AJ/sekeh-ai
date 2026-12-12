@@ -1,4 +1,31 @@
 import type { Job } from "@/shared/types";
+import type {
+	CoverageGraph,
+	CurrentQuestion,
+	GapAnalysis,
+	QuestionHistoryItem,
+	ResumeSchema,
+} from "@/apps/user/features/resume-builder/types";
+
+export interface ChatResumeBuilderState {
+	status: WorkflowStatus;
+	saved_resume_id?: number | null;
+	structured_data: ResumeSchema;
+	resume_data?: ResumeSchema | Record<string, unknown> | null;
+	gaps?: GapAnalysis;
+	deficiencies: string[];
+	coverage_score: number;
+	coverage_graph: CoverageGraph | null;
+	current_question?: CurrentQuestion | null;
+	next_question?: string | null;
+	qa_history?: QuestionHistoryItem[];
+	question_count: number;
+	max_questions: number;
+	is_complete: boolean;
+	has_content: boolean;
+	rendered_preview?: string;
+	conversation_summary?: string;
+}
 
 export type ChatMode = "general" | "resume_builder" | "job_search" | "interview";
 
@@ -148,6 +175,8 @@ export interface SendMessagePayload {
 	content?: string;
 	resume_text?: string;
 	resume_data?: Record<string, unknown>;
+	import_resume_id?: number;
+	title?: string;
 	manual_job?: { title: string; description: string };
 	question_id?: string;
 	price_token?: string;
@@ -173,11 +202,7 @@ export interface MessagesReturn {
 		source?: "catalog" | "manual";
 		job_id?: number | null;
 	} | null;
-	resume_builder_state?: {
-		status: WorkflowStatus;
-		saved_resume_id?: number | null;
-		resume_data?: Record<string, unknown> | null;
-	} | null;
+	resume_builder_state?: ChatResumeBuilderState | null;
 	latest_operation?: {
 		operation_id: number;
 		status: string;

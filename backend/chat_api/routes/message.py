@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
+from urllib.parse import quote
 from flask import Blueprint, Response, current_app, request, stream_with_context
 from flask_jwt_extended import jwt_required
 from flasgger import swag_from
+from pydantic import ValidationError
 
 from config import Config
 from ..extensions import db
@@ -44,7 +46,14 @@ from ..service.pii_sanitizer import (
     sanitize_contact_pii,
 )
 from ..service.qom_llm import chunk_text
-from ..service.resume_builder import handle_resume_builder_turn
+from ..service.resume_builder import (
+    build_public_resume_builder_state,
+    export_chat_resume_docx,
+    export_chat_resume_json,
+    export_chat_resume_pdf,
+    handle_resume_builder_turn,
+    update_chat_resume_structured_data,
+)
 from ..service.title_gen import generate_chat_title
 from ..utils.chat_utils import chat_brief, current_user_id, get_chat_if_owner
 from ..utils.message_utils import message_dto, sse, sse_error_from_key
@@ -81,6 +90,8 @@ def _replay_sse_events(payload: dict):
         yield sse("jobs", payload["jobs"])
     if payload.get("interview_state") is not None:
         yield sse("interview_state", payload["interview_state"])
+    if payload.get("resume_builder_state") is not None:
+        yield sse("resume_builder_state", payload["resume_builder_state"])
     text_body = payload.get("text") or ""
     for part in chunk_text(text_body, chunk_size=220):
         yield sse("content", {"delta": part})
@@ -143,13 +154,8 @@ def get_messages(chat_id):
                     "source": ctx.snapshot_json["job"].get("source"),
                     "job_id": ctx.snapshot_json["job"].get("job_id"),
                 }
-        if mode == "resume_builder" and ctx and ctx.resume_builder_state_json:
-            rb_state = ctx.resume_builder_state_json
-            data["resume_builder_state"] = {
-                "status": chat.workflow_status,
-                "saved_resume_id": rb_state.get("saved_resume_id"),
-                "resume_data": rb_state.get("resume_data"),
-            }
+        if mode == "resume_builder":
+            data["resume_builder_state"] = build_public_resume_builder_state(chat)
 
         latest_op = (
             WorkflowOperation.query.filter_by(chat_id=chat.chat_id)
@@ -176,7 +182,12 @@ def create_message(chat_id):
         return api_error_from_key("validation.invalidJson")
 
     # Enforce global input length limits before mode dispatch
-    max_input = _cfg_int("MAX_INPUT_CHARS", 12000)
+    mode = chat.mode or "general"
+    max_input = (
+        _cfg_int("RESUME_BUILDER_MAX_INPUT_CHARS", 20000)
+        if mode == "resume_builder"
+        else _cfg_int("MAX_INPUT_CHARS", 12000)
+    )
     max_resume = _cfg_int("MAX_RESUME_TEXT_CHARS", 12000)
     raw_content = body.get("content")
     if raw_content is not None and not isinstance(raw_content, str):
@@ -197,8 +208,6 @@ def create_message(chat_id):
             "validation.entryTooLong",
             params={"entry": "resume_text", "max": max_resume},
         )
-
-    mode = chat.mode or "general"
 
     # ============================================================
     # LEGACY GENERAL CHAT (preserves original contract)
@@ -290,7 +299,7 @@ def _handle_resume_builder_post(chat, user_id, body, content, idem_key, idem_rec
         fail_idempotency(idem_rec, http_status=400)
         return api_error_from_key("resume.invalidAction")
 
-    if action == "message" and not content:
+    if action == "message" and not content and not body.get("import_resume_id"):
         fail_idempotency(idem_rec, http_status=400)
         return api_error_from_key("resume.contentRequired")
 
@@ -298,6 +307,17 @@ def _handle_resume_builder_post(chat, user_id, body, content, idem_key, idem_rec
     if edited_resume_data is not None and not isinstance(edited_resume_data, dict):
         fail_idempotency(idem_rec, http_status=400)
         return api_error_from_key("resume.invalidResumeData")
+
+    raw_import_id = body.get("import_resume_id")
+    import_resume_id = None
+    if raw_import_id is not None:
+        if isinstance(raw_import_id, bool) or not isinstance(raw_import_id, int) or raw_import_id <= 0:
+            fail_idempotency(idem_rec, http_status=400)
+            return api_error_from_key("validation.invalidResumeId")
+        import_resume_id = raw_import_id
+
+    raw_title = body.get("title")
+    custom_title = raw_title.strip()[:120] if isinstance(raw_title, str) and raw_title.strip() else None
 
     op = WorkflowOperation(
         chat_id=chat.chat_id,
@@ -322,6 +342,8 @@ def _handle_resume_builder_post(chat, user_id, body, content, idem_key, idem_rec
                 action=action,
                 content=content,
                 edited_resume_data=edited_resume_data,
+                import_resume_id=import_resume_id,
+                custom_title=custom_title,
             )
             c = db.session.get(Chat, chat_id)
             meta_payload = {
@@ -337,6 +359,7 @@ def _handle_resume_builder_post(chat, user_id, body, content, idem_key, idem_rec
                 "meta": meta_payload,
                 "text": result["text"],
                 "resume_ready": result.get("resume_ready"),
+                "resume_builder_state": result.get("resume_builder_state"),
                 "done": done_payload,
             }
 
@@ -983,3 +1006,116 @@ def _mark_op_failed(op_id: int, idem_id: int, code: str, message: str, http_stat
             commit=False,
         )
     db.session.commit()
+
+
+# ============================================================
+# CHAT-SCOPED RESUME BUILDER DIRECT EDIT & EXPORT ENDPOINTS
+# ============================================================
+@message_bp.route("/chats/<int:chat_id>/resume-builder/data", methods=["PATCH"])
+@jwt_required()
+def patch_chat_resume_builder_data(chat_id: int):
+    user_id = current_user_id()
+    chat = get_chat_if_owner(chat_id, user_id)
+    if not chat:
+        return api_error_from_key("chat.notFound")
+    if (chat.mode or "general") != "resume_builder":
+        return api_error_from_key("validation.invalidMode")
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return api_error_from_key("validation.invalidJson")
+
+    structured = body.get("structured_data") if "structured_data" in body else body
+    if not isinstance(structured, dict):
+        return api_error_from_key("resume.invalidResumeData")
+
+    try:
+        updated_state = update_chat_resume_structured_data(
+            chat=chat,
+            user_id=user_id,
+            structured_data=structured,
+        )
+        return api_ok(
+            data={
+                "chat": chat_brief(chat),
+                "resume_builder_state": updated_state,
+            },
+            message="اطلاعات رزومه به‌روزرسانی شد.",
+            http_status=200,
+        )
+    except (ValueError, ValidationError):
+        db.session.rollback()
+        return api_error_from_key("resume.invalidResumeData")
+
+
+@message_bp.route("/chats/<int:chat_id>/resume-builder/export/json", methods=["GET"])
+@jwt_required()
+def export_chat_resume_builder_json(chat_id: int):
+    user_id = current_user_id()
+    chat = get_chat_if_owner(chat_id, user_id)
+    if not chat:
+        return api_error_from_key("chat.notFound")
+    if (chat.mode or "general") != "resume_builder":
+        return api_error_from_key("validation.invalidMode")
+
+    payload = export_chat_resume_json(chat=chat)
+    resp, status_code = api_ok(data=payload, message="ok", http_status=200)
+    resp.headers["Content-Disposition"] = f'attachment; filename="resume-chat-{chat.chat_id}.json"'
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp, status_code
+
+
+@message_bp.route("/chats/<int:chat_id>/resume-builder/export/pdf", methods=["GET"])
+@jwt_required()
+def export_chat_resume_builder_pdf(chat_id: int):
+    user_id = current_user_id()
+    chat = get_chat_if_owner(chat_id, user_id)
+    if not chat:
+        return api_error_from_key("chat.notFound")
+    if (chat.mode or "general") != "resume_builder":
+        return api_error_from_key("validation.invalidMode")
+
+    try:
+        pdf_bytes, ascii_name, utf8_name = export_chat_resume_pdf(chat=chat)
+        encoded_utf8 = quote(utf8_name)
+        return Response(
+            pdf_bytes,
+            status=200,
+            mimetype="application/pdf",
+            headers={
+                "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded_utf8}",
+                "Cache-Control": "no-store, max-age=0",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    except RuntimeError:
+        current_app.logger.exception("Chat resume PDF rendering failed for chat %s", chat_id)
+        return api_error_from_key("resume.exportRenderFailed")
+
+
+@message_bp.route("/chats/<int:chat_id>/resume-builder/export/docx", methods=["GET"])
+@jwt_required()
+def export_chat_resume_builder_docx(chat_id: int):
+    user_id = current_user_id()
+    chat = get_chat_if_owner(chat_id, user_id)
+    if not chat:
+        return api_error_from_key("chat.notFound")
+    if (chat.mode or "general") != "resume_builder":
+        return api_error_from_key("validation.invalidMode")
+
+    try:
+        docx_bytes, ascii_name, utf8_name = export_chat_resume_docx(chat=chat)
+        encoded_utf8 = quote(utf8_name)
+        return Response(
+            docx_bytes,
+            status=200,
+            mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={
+                "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded_utf8}",
+                "Cache-Control": "no-store, max-age=0",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    except RuntimeError:
+        current_app.logger.exception("Chat resume DOCX rendering failed for chat %s", chat_id)
+        return api_error_from_key("resume.exportRenderFailed")
