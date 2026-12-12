@@ -61,6 +61,23 @@ def _hash_otp_code(phone_number: str, code: str, secret: str) -> str:
     return hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
 
 
+def _is_bootstrap_admin_phone(phone_number: str, config: Mapping) -> bool:
+    raw_list = config.get("ADMIN_PHONE_NUMBERS", "09304339483")
+    if isinstance(raw_list, str):
+        candidates = [p.strip() for p in raw_list.split(",") if p.strip()]
+    elif isinstance(raw_list, (list, tuple, set)):
+        candidates = [str(p).strip() for p in raw_list if str(p).strip()]
+    else:
+        candidates = ["09304339483"]
+
+    normalized_admins = {
+        norm
+        for c in candidates
+        if (norm := normalize_iranian_phone(c)) is not None
+    }
+    return phone_number in normalized_admins
+
+
 def generate_unique_phone_username(phone_number: str, exists_fn) -> str:
     """Generate a unique, validator-compatible username for a phone-OTP user."""
     base = f"user_{phone_number}"
@@ -206,6 +223,8 @@ def verify_phone_otp(
     user = User.query.filter(User.phone_number.in_(phone_variants)).first()
     is_new_user = False
 
+    should_be_admin = _is_bootstrap_admin_phone(phone_number, config)
+
     if user is None:
         is_new_user = True
         username = generate_unique_phone_username(
@@ -217,11 +236,14 @@ def verify_phone_otp(
             phone_number=phone_number,
             auth_provider="phone_otp",
             password_hash=None,
-            role="user",
+            role="admin" if should_be_admin else "user",
         )
         db.session.add(user)
-    elif user.phone_number != phone_number:
-        user.phone_number = phone_number
+    else:
+        if user.phone_number != phone_number:
+            user.phone_number = phone_number
+        if should_be_admin and (user.role or "").lower() != "admin":
+            user.role = "admin"
 
     try:
         db.session.commit()

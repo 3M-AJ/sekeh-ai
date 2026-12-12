@@ -39,7 +39,7 @@ def create_app(config_overrides: dict | None = None):
         app,
         resources={r"/api/*": {"origins": allowed_origins}},
         allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
-        expose_headers=["Content-Type", "Content-Disposition"],
+        expose_headers=["Content-Type", "Content-Disposition", "X-Request-Id"],
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         max_age=86400,
         supports_credentials=False,
@@ -103,6 +103,7 @@ def create_app(config_overrides: dict | None = None):
     from .routes.users import users_bp
     from .routes.bookmark import bookmark_bp
     from .routes.jobs import jobs_bp
+    from .routes.support import support_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(chat_bp, url_prefix="/api")
@@ -114,6 +115,11 @@ def create_app(config_overrides: dict | None = None):
     app.register_blueprint(users_bp, url_prefix="/api")
     app.register_blueprint(bookmark_bp, url_prefix="/api")
     app.register_blueprint(jobs_bp, url_prefix="/api")
+    app.register_blueprint(support_bp, url_prefix="/api")
+
+    from .service.audit_log import init_request_logging
+
+    init_request_logging(app)
 
     with app.app_context():
         if db.engine.dialect.name == "postgresql":

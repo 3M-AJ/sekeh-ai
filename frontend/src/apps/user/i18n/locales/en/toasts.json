@@ -40,5 +40,13 @@
 			"formSaveFailed": "Failed to save resume form changes. Please check your inputs.",
 			"exportFailed": "Failed to download the resume file."
 		}
+	},
+	"support": {
+		"success": {
+			"created": "Your support ticket has been submitted.",
+			"replied": "Your reply has been sent.",
+			"closed": "Support ticket closed."
+		},
+		"error": {}
 	}
 }

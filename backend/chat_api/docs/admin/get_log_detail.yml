@@ -1,0 +1,12 @@
+Get system log detail by admin
+---
+tags:
+  - Admin
+summary: Get full log record including sanitized details payload (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Log entry retrieved
+  404:
+    description: Log not found

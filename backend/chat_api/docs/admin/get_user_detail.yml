@@ -1,0 +1,17 @@
+Get user detail by admin
+---
+tags:
+  - Admin
+summary: Retrieve detailed user profile, activity counts, wallet ledger, chats, and logs
+security:
+  - BearerAuth: []
+parameters:
+  - in: path
+    name: target_user_id
+    type: integer
+    required: true
+responses:
+  200:
+    description: User detail retrieved
+  404:
+    description: User not found

@@ -1,0 +1,17 @@
+Get support ticket detail
+---
+tags:
+  - Support
+summary: Retrieve a single support ticket with messages for the authenticated user
+security:
+  - BearerAuth: []
+parameters:
+  - in: path
+    name: ticket_id
+    type: integer
+    required: true
+responses:
+  200:
+    description: Ticket retrieved
+  404:
+    description: Ticket not found

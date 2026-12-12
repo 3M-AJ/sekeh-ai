@@ -20,6 +20,7 @@ MIGRATIONS = [
     "003_resume_builder_sessions",
     "004_phone_otp_codes",
     "005_nullable_user_email",
+    "006_admin_logs_and_support_tickets",
 ]
 
 

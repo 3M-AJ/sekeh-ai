@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PenBoxIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -12,14 +12,14 @@ import { jobsAPI } from "@/apps/admin/features/jobs/service/jobsService";
 import Dialog from "@/shared/components/ui/Dialog";
 import DialogIconTrigger from "@/shared/components/ui/DialogIconTrigger";
 import DialogFooterActions from "@/shared/components/ui/DialogFooterActions";
-import Input from "@/shared/components/ui/Input";
+import Input, { fieldClassName } from "@/shared/components/ui/Input";
 
 // Hooks
 import { useDialogContext } from "@/app/contexts/useDialogContext";
 import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
 import { useCustomQuery } from "@/shared/hooks/useCustomQuery";
 import { cn } from "@/shared/lib/cn";
-import { fieldClassName } from "@/shared/components/ui/Input";
+import { toast } from "@/shared/lib/toast";
 
 interface EditJobDialogProps {
 	job: AdminJob;
@@ -30,7 +30,15 @@ export default function EditJobDialog({ job }: EditJobDialogProps) {
 	const { closeDialog } = useDialogContext();
 
 	const [shouldLoad, setShouldLoad] = useState(false);
-	const [form, setForm] = useState({
+	const [form, setForm] = useState<{
+		job_title: string;
+		company_name: string;
+		location: string;
+		paycheck: string;
+		source_site: string;
+		requirements: string;
+		raw_text: string | null;
+	}>({
 		job_title: job.job_title ?? "",
 		company_name: job.company_name ?? "",
 		location: job.location ?? "",
@@ -39,7 +47,7 @@ export default function EditJobDialog({ job }: EditJobDialogProps) {
 		requirements: Array.isArray(job.requirements)
 			? job.requirements.join(", ")
 			: "",
-		raw_text: "",
+		raw_text: null,
 	});
 
 	const { data: fullJob } = useCustomQuery(() => jobsAPI.job(job.job_id), {
@@ -48,14 +56,12 @@ export default function EditJobDialog({ job }: EditJobDialogProps) {
 		suppressErrorToast: true,
 	});
 
-	useEffect(() => {
-		if (!fullJob?.data) return;
-		setForm((prev) => ({ ...prev, raw_text: fullJob.data.raw_text }));
-	}, [fullJob?.data]);
+	const rawTextValue = form.raw_text ?? fullJob?.data?.raw_text ?? "";
 
 	const { mutate, isPending } = useCustomMutation(jobsAPI.updateJob, {
 		invalidateKeys: ["adminJobs"],
 		onSuccess: () => {
+			toast.success(t("toasts:admin.success.jobUpdated"));
 			closeDialog();
 		},
 	});
@@ -73,7 +79,7 @@ export default function EditJobDialog({ job }: EditJobDialogProps) {
 					.split(",")
 					.map((r) => r.trim())
 					.filter(Boolean),
-				raw_text: form.raw_text,
+				raw_text: rawTextValue,
 			},
 		});
 	}
@@ -137,7 +143,7 @@ export default function EditJobDialog({ job }: EditJobDialogProps) {
 						{t("admin.fieldRawText")}
 					</label>
 					<textarea
-						value={form.raw_text}
+						value={rawTextValue}
 						onChange={(e) => setForm({ ...form, raw_text: e.target.value })}
 						rows={6}
 						className={cn(fieldClassName, "h-auto resize-none border-border py-2")}

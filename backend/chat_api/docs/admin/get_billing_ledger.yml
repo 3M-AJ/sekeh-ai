@@ -1,0 +1,10 @@
+List wallet ledger entries by admin
+---
+tags:
+  - Admin
+summary: List coin wallet ledger entries (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Ledger retrieved

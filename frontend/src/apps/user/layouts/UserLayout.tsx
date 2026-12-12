@@ -6,7 +6,7 @@ import { AppShell } from "@/shared/components/layout";
 import LogoutDialog from "@/apps/user/features/profile/components/LogoutDialog";
 
 // Hooks
-import useProfile from "@/apps/user/features/profile/store/profileStore";
+import { useSyncProfile } from "@/apps/user/features/profile/hooks/useSyncProfile";
 
 // Utils
 import { userMenuItems } from "@/apps/user/router/navigation";
@@ -17,7 +17,7 @@ import i18n from "@/shared/i18n";
 export default function UserLayout() {
 	const navigate = useNavigate();
 	const location = useLocation();
-	const { profile } = useProfile();
+	const { profile } = useSyncProfile();
 
 	const items = useMemo(
 		() =>

@@ -1,0 +1,10 @@
+List wallet reservations by admin
+---
+tags:
+  - Admin
+summary: List coin wallet reservations (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Reservations retrieved

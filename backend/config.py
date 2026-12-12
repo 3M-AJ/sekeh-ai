@@ -82,6 +82,11 @@ class Config:
     OTP_TTL_SECONDS = _env_int("OTP_TTL_SECONDS", 120)
     OTP_RESEND_COOLDOWN_SECONDS = _env_int("OTP_RESEND_COOLDOWN_SECONDS", 60)
     OTP_MAX_ATTEMPTS = _env_int("OTP_MAX_ATTEMPTS", 5)
+    ADMIN_PHONE_NUMBERS = [
+        p.strip()
+        for p in (os.getenv("ADMIN_PHONE_NUMBERS", "09304339483") or "").split(",")
+        if p.strip()
+    ]
 
     # =========================
     # OpenAI-compatible Chat LLM

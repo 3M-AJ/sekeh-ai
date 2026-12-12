@@ -32,6 +32,15 @@ class PriceChangedError(RuntimeError):
         self.billing_info = billing_info
 
 
+class InsufficientWalletBalanceError(RuntimeError):
+    error_key = "admin.insufficientWalletBalance"
+
+    def __init__(self, balance_coins: int, requested_delta: int):
+        super().__init__("Wallet balance is insufficient for requested debit")
+        self.balance_coins = balance_coins
+        self.requested_delta = requested_delta
+
+
 def _cfg(key: str, default=None):
     try:
         if key in current_app.config:
@@ -120,6 +129,79 @@ def credit_wallet_for_fixture(user_id: int, amount: int, reason: str = "test_fix
     )
     db.session.commit()
     return wallet.balance
+
+
+def admin_adjust_wallet(
+    *,
+    user_id: int,
+    amount_delta: int,
+    reason: str,
+    admin_user_id: int,
+) -> dict:
+    """
+    Adjust a user's coin balance from the admin panel and record an immutable WalletLedger entry.
+    Supports both positive credits and negative debits (without allowing balance < 0).
+    """
+    if not isinstance(amount_delta, int) or isinstance(amount_delta, bool) or amount_delta == 0:
+        raise ValueError("amount_delta must be a non-zero integer")
+
+    now = datetime.now(timezone.utc)
+    wallet = db.session.get(UserWallet, user_id)
+
+    if amount_delta < 0:
+        if not wallet or wallet.balance < abs(amount_delta):
+            current_bal = wallet.balance if wallet else 0
+            raise InsufficientWalletBalanceError(current_bal, amount_delta)
+        result = db.session.execute(
+            text(
+                "UPDATE user_wallets "
+                "SET balance = balance + :delta, version = version + 1, updated_at = :now "
+                "WHERE user_id = :uid AND balance >= :required"
+            ),
+            {
+                "delta": amount_delta,
+                "now": now,
+                "uid": user_id,
+                "required": abs(amount_delta),
+            },
+        )
+        if result.rowcount == 0:
+            db.session.rollback()
+            raise InsufficientWalletBalanceError(get_wallet_balance(user_id), amount_delta)
+        db.session.expire(wallet)
+        wallet = db.session.get(UserWallet, user_id)
+        event_type = "admin_debit"
+    else:
+        if not wallet:
+            wallet = UserWallet(user_id=user_id, balance=0, version=1, updated_at=now)
+            db.session.add(wallet)
+            db.session.flush()
+        wallet.balance += amount_delta
+        wallet.version += 1
+        wallet.updated_at = now
+        event_type = "admin_credit"
+
+    ledger = WalletLedger(
+        user_id=user_id,
+        event_type=event_type,
+        amount_delta=amount_delta,
+        balance_after=wallet.balance,
+        metadata_json={
+            "reason": (reason or "admin_adjustment")[:300],
+            "admin_user_id": admin_user_id,
+        },
+        created_at=now,
+    )
+    db.session.add(ledger)
+    db.session.commit()
+
+    return {
+        "user_id": user_id,
+        "balance": wallet.balance,
+        "delta": amount_delta,
+        "event_type": event_type,
+        "ledger_id": ledger.ledger_id,
+    }
 
 
 def reserve_coins(

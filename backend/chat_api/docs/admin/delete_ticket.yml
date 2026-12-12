@@ -1,0 +1,12 @@
+Delete support ticket by admin
+---
+tags:
+  - Admin
+summary: Delete a support ticket (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Ticket deleted
+  404:
+    description: Ticket not found

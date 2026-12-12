@@ -1,0 +1,12 @@
+Delete resume by admin
+---
+tags:
+  - Admin
+summary: Delete a user resume (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Resume deleted
+  404:
+    description: Resume not found

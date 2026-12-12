@@ -1,0 +1,29 @@
+Reply to a support ticket
+---
+tags:
+  - Support
+summary: Post a follow-up message on the user's own support ticket
+security:
+  - BearerAuth: []
+parameters:
+  - in: path
+    name: ticket_id
+    type: integer
+    required: true
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+responses:
+  201:
+    description: Reply posted
+  404:
+    description: Ticket not found
+  409:
+    description: Ticket is closed

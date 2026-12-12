@@ -1,0 +1,10 @@
+List system & audit logs by admin
+---
+tags:
+  - Admin
+summary: Search and filter detailed system logs (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Logs retrieved

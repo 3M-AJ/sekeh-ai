@@ -10,11 +10,12 @@ interface SidebarProps {
 }
 
 function isActivePath(pathname: string, path: string, href: string) {
-	if (pathname === href || pathname === `/${path}`) return true;
-	if (path === "chats") {
+	if (pathname === href) return true;
+	if (href === "/chats") {
 		return pathname === "/chats" || pathname.startsWith("/chats/");
 	}
-	return pathname === href || pathname.startsWith(`${href}/`);
+	if (pathname === `/${path}` && !href.startsWith("/admin/")) return true;
+	return pathname.startsWith(`${href}/`);
 }
 
 export default function Sidebar({ items, footer }: SidebarProps) {
@@ -22,7 +23,7 @@ export default function Sidebar({ items, footer }: SidebarProps) {
 	const { t } = useTranslation("common");
 
 	return (
-		<nav className="flex h-full w-full flex-col items-start gap-5 bg-background p-2">
+		<nav className="flex h-full w-full flex-col items-start gap-2.5 overflow-y-auto bg-background p-2.5 scrollbar-gray">
 			{items.map(({ icon: Icon, path, labelKey, to }) => {
 				const href = to ?? `/${path}`;
 				const isThisPage = isActivePath(location.pathname, path, href);
@@ -32,7 +33,7 @@ export default function Sidebar({ items, footer }: SidebarProps) {
 						to={href}
 						aria-current={isThisPage ? "page" : undefined}
 						className={cn(
-							"flex w-full cursor-pointer items-center gap-7 rounded-lg px-3 transition-colors duration-150 max-md:py-2 md:py-1",
+							"flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-150",
 							"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
 							isThisPage ? "bg-accent" : "hover:bg-accent-soft",
 						)}
@@ -40,13 +41,13 @@ export default function Sidebar({ items, footer }: SidebarProps) {
 						id={`${path}-icon`}>
 						<Icon
 							className={cn(
-								"max-md:size-6 md:size-5",
+								"shrink-0 max-md:size-5 md:size-5",
 								isThisPage ? "text-on-accent" : "text-primary-action",
 							)}
 						/>
 						<span
 							className={cn(
-								"font-semibold",
+								"truncate text-sm font-semibold",
 								isThisPage ? "text-on-accent" : "text-primary-text",
 							)}>
 							{t(labelKey)}

@@ -1,0 +1,10 @@
+List support tickets by admin
+---
+tags:
+  - Admin
+summary: List and filter all support tickets (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Tickets retrieved

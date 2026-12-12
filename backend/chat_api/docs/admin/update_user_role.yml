@@ -1,0 +1,19 @@
+Update user role by admin
+---
+tags:
+  - Admin
+summary: Promote or demote a user's role (admin only)
+security:
+  - BearerAuth: []
+parameters:
+  - in: path
+    name: target_user_id
+    type: integer
+    required: true
+responses:
+  200:
+    description: Role updated
+  400:
+    description: Invalid role or self-change forbidden
+  404:
+    description: User not found

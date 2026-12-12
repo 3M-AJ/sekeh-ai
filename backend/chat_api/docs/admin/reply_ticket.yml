@@ -1,0 +1,12 @@
+Reply to support ticket by admin
+---
+tags:
+  - Admin
+summary: Post an admin reply on a support ticket
+security:
+  - BearerAuth: []
+responses:
+  201:
+    description: Reply sent
+  404:
+    description: Ticket not found

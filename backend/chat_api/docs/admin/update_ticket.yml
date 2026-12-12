@@ -1,0 +1,12 @@
+Update support ticket by admin
+---
+tags:
+  - Admin
+summary: Update ticket status, priority, category, or admin note
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Ticket updated
+  404:
+    description: Ticket not found
