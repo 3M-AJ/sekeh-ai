@@ -81,7 +81,10 @@
 		"passwordNeedsLetterAndNumber": "Password must include letters and numbers.",
 		"phoneRequired": "Phone number is required.",
 		"phoneInvalid": "Enter a valid phone number.",
-		"phoneLengthRange": "Phone number must be between 7 and 15 digits."
+		"phoneLengthRange": "Phone number must be between 7 and 15 digits.",
+		"iranianPhoneInvalid": "Enter a valid Iranian mobile number (e.g. 09123456789).",
+		"otpRequired": "Verification code is required.",
+		"otpLength": "Verification code must be {{length}} digits."
 	},
 	"passwordRules": {
 		"ariaLabel": "Password requirements",

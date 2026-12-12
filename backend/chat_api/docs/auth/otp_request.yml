@@ -1,0 +1,26 @@
+tags:
+  - Auth
+summary: Request Iranian mobile phone OTP code
+description: Validates an Iranian mobile phone number, generates a one-time code, and dispatches it via the configured OTP provider.
+parameters:
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - phone_number
+      properties:
+        phone_number:
+          type: string
+          example: "09123456789"
+          description: Iranian mobile number (09..., +989..., 989..., or Persian digits)
+responses:
+  200:
+    description: OTP generated and sent successfully
+  400:
+    description: Missing or invalid Iranian mobile number
+  429:
+    description: Resend cooldown is still active
+  503:
+    description: OTP delivery provider unavailable or not configured

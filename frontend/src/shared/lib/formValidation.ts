@@ -130,3 +130,58 @@ export const getPhoneError = (value: string) => {
 
 	return "";
 };
+
+const PERSIAN_AND_ARABIC_DIGITS: Record<string, string> = {
+	"۰": "0",
+	"۱": "1",
+	"۲": "2",
+	"۳": "3",
+	"۴": "4",
+	"۵": "5",
+	"۶": "6",
+	"۷": "7",
+	"۸": "8",
+	"۹": "9",
+	"٠": "0",
+	"١": "1",
+	"٢": "2",
+	"٣": "3",
+	"٤": "4",
+	"٥": "5",
+	"٦": "6",
+	"٧": "7",
+	"٨": "8",
+	"٩": "9",
+};
+
+export const toEnglishDigits = (value: string): string =>
+	value.replace(/[۰-۹٠-٩]/g, (char) => PERSIAN_AND_ARABIC_DIGITS[char] ?? char);
+
+export const normalizeIranianMobile = (value: string): string | null => {
+	const cleaned = toEnglishDigits(value).replace(/[\s\-()]+/g, "").trim();
+	if (!cleaned) return null;
+	const match = /^(?:(?:\+|00)?98|0)?(9\d{9})$/.exec(cleaned);
+	if (!match) return null;
+	return `0${match[1]}`;
+};
+
+export const getIranianPhoneError = (value: string): string => {
+	const normalizedInput = sanitizeText(value);
+	if (!normalizedInput) return i18n.t("validation.phoneRequired");
+	if (!normalizeIranianMobile(normalizedInput)) {
+		return i18n.t("validation.iranianPhoneInvalid");
+	}
+	return "";
+};
+
+export const sanitizeOtpCode = (value: string, maxLength = 6): string =>
+	toEnglishDigits(value).replace(/\D/g, "").slice(0, maxLength);
+
+export const getOtpCodeError = (value: string, expectedLength = 6): string => {
+	const normalized = sanitizeOtpCode(value, expectedLength);
+	if (!normalized) return i18n.t("validation.otpRequired");
+	if (normalized.length !== expectedLength) {
+		return i18n.t("validation.otpLength", { length: expectedLength });
+	}
+	return "";
+};

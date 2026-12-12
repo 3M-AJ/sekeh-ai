@@ -1,0 +1,33 @@
+tags:
+  - Auth
+summary: Verify Iranian mobile phone OTP and sign in
+description: Verifies the OTP code for an Iranian mobile phone number, creates a new user account if none exists, and returns JWT access and refresh tokens.
+parameters:
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - phone_number
+        - code
+      properties:
+        phone_number:
+          type: string
+          example: "09123456789"
+          description: Iranian mobile number
+        code:
+          type: string
+          example: "123456"
+          description: Numeric OTP verification code
+responses:
+  200:
+    description: OTP verified and login/registration successful
+  400:
+    description: Missing or malformed phone number or OTP code
+  401:
+    description: Invalid or expired OTP code
+  429:
+    description: Maximum failed verification attempts exceeded
+  500:
+    description: Phone authentication failed

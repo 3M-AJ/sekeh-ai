@@ -11,13 +11,22 @@
 	"auth": {
 		"login": {
 			"title": "Welcome to Sekeh",
-			"subtitle": "Sign in or create your account using your Google account.",
-			"continueWithGoogle": "Continue with Google",
-			"submitting": "Signing in with Google...",
-			"googleOnlyHint": "Google is the only supported sign-in and sign-up method.",
-			"googleNotConfigured": "Google Client ID (VITE_GOOGLE_CLIENT_ID) is not configured.",
-			"googleLoadFailed": "Could not load Google Sign-In. Please check your connection and try again.",
-			"googleFailed": "Google sign-in failed. Please try again."
+			"subtitle": "Enter your Iranian mobile number to receive a one-time login code.",
+			"otpSubtitle": "Enter the verification code sent to your mobile number.",
+			"phoneLabel": "Mobile number",
+			"phonePlaceholder": "09123456789",
+			"phoneHint": "Supported formats: 09123456789 or +989123456789",
+			"sendCode": "Send verification code",
+			"sendingCode": "Sending code...",
+			"otpLabel": "Verification code",
+			"otpPlaceholder": "------",
+			"otpHint": "For local testing, check the backend terminal for the generated OTP code.",
+			"verifyAndLogin": "Verify & sign in",
+			"verifyingCode": "Verifying...",
+			"changePhone": "Change number",
+			"resendCode": "Resend code",
+			"resendCountdown": "Resend available in {{seconds}}s",
+			"codeSentTo": "Verification code sent to"
 		}
 	},
 	"chat": {

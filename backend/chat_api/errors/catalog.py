@@ -43,6 +43,17 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
     "auth.googleTokenInvalid": ErrorEntry(1014, 401, "Invalid or expired Google authentication token"),
     "auth.googleEmailUnverified": ErrorEntry(1015, 403, "Your Google account email must be verified"),
     "auth.googleAuthFailed": ErrorEntry(1016, 500, "Google authentication failed. Please try again"),
+    "auth.phoneRequired": ErrorEntry(1017, 400, "Phone number is required"),
+    "auth.invalidIranianPhone": ErrorEntry(1018, 400, "Please enter a valid Iranian mobile number (e.g. 09123456789)"),
+    "auth.otpCodeRequired": ErrorEntry(1019, 400, "Verification code is required"),
+    "auth.otpInvalid": ErrorEntry(1020, 401, "Invalid verification code"),
+    "auth.otpExpired": ErrorEntry(1021, 401, "Verification code has expired. Please request a new code"),
+    "auth.otpExpiredOrInvalid": ErrorEntry(1022, 401, "No active verification code found. Please request a new code"),
+    "auth.otpTooManyAttempts": ErrorEntry(1023, 429, "Too many failed attempts. Please request a new code"),
+    "auth.otpCooldown": ErrorEntry(1024, 429, "Please wait {seconds} seconds before requesting another code"),
+    "auth.otpSendFailed": ErrorEntry(1025, 503, "Failed to send verification code. Please try again"),
+    "auth.otpProviderNotConfigured": ErrorEntry(1026, 503, "SMS OTP provider is not configured on the server"),
+    "auth.otpAuthFailed": ErrorEntry(1027, 500, "Phone authentication failed. Please try again"),
 
     # ── Validation 2xxx (generic + domain) ─────────────────────
     "validation.entryRequired": ErrorEntry(2001, 400, "{entry} is required"),

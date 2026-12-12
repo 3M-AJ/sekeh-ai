@@ -1,6 +1,8 @@
 {
 	"auth": {
-		"success": {},
+		"success": {
+			"otpSent": "Verification code sent."
+		},
 		"error": {
 			"unauthorized": "Please sign in to your account.",
 			"reloginRequired": "Please sign in to your account again.",

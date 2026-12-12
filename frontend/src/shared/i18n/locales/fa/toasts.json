@@ -1,6 +1,8 @@
 {
 	"auth": {
-		"success": {},
+		"success": {
+			"otpSent": "کد تایید ارسال شد."
+		},
 		"error": {
 			"unauthorized": "لطفا وارد حساب کاربری خود شوید.",
 			"reloginRequired": "لطفا مجددا وارد حساب کاربری خود شوید.",

@@ -18,6 +18,11 @@ from ..service.google_auth import (
     verify_google_token,
     generate_unique_username,
 )
+from ..service.phone_otp_auth import (
+    PhoneOtpAuthError,
+    request_phone_otp,
+    verify_phone_otp,
+)
 
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
@@ -113,6 +118,62 @@ def google_auth():
             "is_new_user": is_new_user,
         },
         message="google login successful",
+        http_status=200,
+    )
+
+
+@auth_bp.route("/auth/otp/request", methods=["POST"])
+@swag_from(doc("auth", "otp_request.yml"))
+def otp_request():
+    """
+    Request a one-time verification code (OTP) for an Iranian mobile phone number.
+    """
+    data = request.get_json(silent=True) or {}
+    phone_number = data.get("phone_number")
+
+    try:
+        result = request_phone_otp(phone_number, config=current_app.config)
+    except PhoneOtpAuthError as err:
+        return api_error_from_key(err.error_key, params=err.params, data=err.data)
+
+    return api_ok(
+        data=result,
+        message="otp sent",
+        http_status=200,
+    )
+
+
+@auth_bp.route("/auth/otp/verify", methods=["POST"])
+@swag_from(doc("auth", "otp_verify.yml"))
+def otp_verify():
+    """
+    Verify an Iranian mobile phone OTP code and sign in or register the user.
+    """
+    data = request.get_json(silent=True) or {}
+    phone_number = data.get("phone_number")
+    code = data.get("code")
+
+    try:
+        user, is_new_user = verify_phone_otp(
+            phone_number,
+            code,
+            config=current_app.config,
+        )
+    except PhoneOtpAuthError as err:
+        return api_error_from_key(err.error_key, params=err.params, data=err.data)
+
+    access_token = create_access_token(identity=str(user.user_id))
+    refresh_token = create_refresh_token(identity=str(user.user_id))
+
+    return api_ok(
+        data={
+            "user": user.to_dict(),
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "Bearer",
+            "is_new_user": is_new_user,
+        },
+        message="otp login successful",
         http_status=200,
     )
 

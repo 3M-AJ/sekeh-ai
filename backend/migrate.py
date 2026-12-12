@@ -18,6 +18,8 @@ MIGRATIONS = [
     "001_independent_modes_and_wallet",
     "002_google_oauth_users",
     "003_resume_builder_sessions",
+    "004_phone_otp_codes",
+    "005_nullable_user_email",
 ]
 
 

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
@@ -10,117 +10,180 @@ import useProfile from "@/apps/user/features/profile/store/profileStore";
 import { useCustomMutation } from "@/shared/hooks/useCustomMutation";
 
 // Utils
+import { resolveApiError } from "@/shared/api/resolveApiError";
 import { addTokens } from "@/shared/lib/authTokens";
+import {
+	getIranianPhoneError,
+	getOtpCodeError,
+	normalizeIranianMobile,
+	sanitizeOtpCode,
+} from "@/shared/lib/formValidation";
 import { toast } from "@/shared/lib/toast";
 
-const GOOGLE_GSI_SRC = "https://accounts.google.com/gsi/client";
+export type LoginStep = "phone" | "otp";
 
-function ensureGoogleScriptLoaded(): Promise<void> {
-	if (window.google?.accounts?.oauth2) {
-		return Promise.resolve();
-	}
-
-	return new Promise((resolve, reject) => {
-		const existing = document.querySelector<HTMLScriptElement>(
-			`script[src="${GOOGLE_GSI_SRC}"]`,
-		);
-
-		const onReady = () => {
-			if (window.google?.accounts?.oauth2) {
-				resolve();
-			} else {
-				reject(new Error("Google Identity Services failed to initialize."));
-			}
-		};
-
-		if (existing) {
-			existing.addEventListener("load", onReady, { once: true });
-			existing.addEventListener(
-				"error",
-				() => reject(new Error("Failed to load Google script.")),
-				{ once: true },
-			);
-			// In case script already loaded before listener attached
-			setTimeout(() => {
-				if (window.google?.accounts?.oauth2) resolve();
-			}, 300);
-			return;
-		}
-
-		const script = document.createElement("script");
-		script.src = GOOGLE_GSI_SRC;
-		script.async = true;
-		script.defer = true;
-		script.onload = onReady;
-		script.onerror = () => reject(new Error("Failed to load Google script."));
-		document.head.appendChild(script);
-	});
-}
+const DEFAULT_CODE_LENGTH = 6;
 
 export function useLoginPage() {
 	const { t } = useTranslation("common");
 	const { setProfile } = useProfile();
 	const navigate = useNavigate();
-	const [isPopupOpen, setIsPopupOpen] = useState(false);
 
-	const { mutate, isPending } = useCustomMutation(authAPI.googleAuth, {
+	const [step, setStep] = useState<LoginStep>("phone");
+	const [phoneInput, setPhoneInput] = useState("");
+	const [normalizedPhone, setNormalizedPhone] = useState("");
+	const [otpCode, setOtpCode] = useState("");
+	const [codeLength, setCodeLength] = useState(DEFAULT_CODE_LENGTH);
+	const [resendCooldown, setResendCooldown] = useState(0);
+	const [phoneError, setPhoneError] = useState("");
+	const [otpError, setOtpError] = useState("");
+
+	useEffect(() => {
+		if (resendCooldown <= 0) return;
+		const timerId = window.setInterval(() => {
+			setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+		}, 1000);
+		return () => window.clearInterval(timerId);
+	}, [resendCooldown]);
+
+	const requestOtpMutation = useCustomMutation(authAPI.requestOtp, {
+		onSuccess: (response) => {
+			const data = response.data;
+			setNormalizedPhone(data.phone_number);
+			setCodeLength(data.code_length || DEFAULT_CODE_LENGTH);
+			setResendCooldown(data.resend_after ?? 60);
+			setOtpCode("");
+			setOtpError("");
+			setStep("otp");
+			toast.success(t("toasts:auth.success.otpSent"));
+		},
+		onError: (error) => {
+			const resolved = resolveApiError(error?.response?.data ?? error);
+			if (resolved.errorKey === "auth.otpCooldown") {
+				const retryAfter = Number(
+					(resolved.data as { retry_after?: number } | undefined)
+						?.retry_after ?? 0,
+				);
+				if (retryAfter > 0) {
+					setResendCooldown(retryAfter);
+				}
+			} else if (
+				resolved.errorKey === "auth.phoneRequired" ||
+				resolved.errorKey === "auth.invalidIranianPhone"
+			) {
+				setPhoneError(resolved.message);
+			}
+		},
+	});
+
+	const verifyOtpMutation = useCustomMutation(authAPI.verifyOtp, {
 		onSuccess: (response) => {
 			const { access_token, refresh_token, user } = response.data;
 			addTokens({ access: access_token, refresh: refresh_token });
 			setProfile(user);
 			navigate("/chats", { replace: true });
 		},
+		onError: (error) => {
+			const resolved = resolveApiError(error?.response?.data ?? error);
+			if (
+				resolved.errorKey === "auth.otpCodeRequired" ||
+				resolved.errorKey === "auth.otpInvalid" ||
+				resolved.errorKey === "auth.otpExpired" ||
+				resolved.errorKey === "auth.otpExpiredOrInvalid" ||
+				resolved.errorKey === "auth.otpTooManyAttempts"
+			) {
+				setOtpError(resolved.message);
+			}
+		},
 	});
 
-	const handleGoogleLogin = useCallback(async () => {
-		const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "").trim();
-		if (!clientId) {
-			toast.error(t("auth.login.googleNotConfigured"));
+	const handlePhoneChange = useCallback((value: string) => {
+		setPhoneInput(value);
+		setPhoneError("");
+	}, []);
+
+	const handleOtpChange = useCallback(
+		(value: string) => {
+			setOtpCode(sanitizeOtpCode(value, codeLength));
+			setOtpError("");
+		},
+		[codeLength],
+	);
+
+	const handleRequestOtp = useCallback(() => {
+		if (requestOtpMutation.isPending) return;
+		const error = getIranianPhoneError(phoneInput);
+		if (error) {
+			setPhoneError(error);
 			return;
 		}
-
-		if (isPending || isPopupOpen) return;
-
-		setIsPopupOpen(true);
-		try {
-			await ensureGoogleScriptLoaded();
-			const oauth2 = window.google?.accounts?.oauth2;
-			if (!oauth2) {
-				setIsPopupOpen(false);
-				toast.error(t("auth.login.googleLoadFailed"));
-				return;
-			}
-
-			const tokenClient = oauth2.initTokenClient({
-				client_id: clientId,
-				scope: "openid email profile",
-				callback: (tokenResponse) => {
-					setIsPopupOpen(false);
-					if (tokenResponse.error || !tokenResponse.access_token) {
-						if (tokenResponse.error !== "access_denied") {
-							toast.error(t("auth.login.googleFailed"));
-						}
-						return;
-					}
-					mutate({ access_token: tokenResponse.access_token });
-				},
-				error_callback: (err) => {
-					setIsPopupOpen(false);
-					if (err?.type !== "popup_closed") {
-						toast.error(t("auth.login.googleFailed"));
-					}
-				},
-			});
-
-			tokenClient.requestAccessToken({ prompt: "select_account" });
-		} catch {
-			setIsPopupOpen(false);
-			toast.error(t("auth.login.googleLoadFailed"));
+		const canonical = normalizeIranianMobile(phoneInput);
+		if (!canonical) {
+			setPhoneError(t("validation.iranianPhoneInvalid"));
+			return;
 		}
-	}, [isPending, isPopupOpen, mutate, t]);
+		setPhoneError("");
+		requestOtpMutation.mutate({ phone_number: canonical });
+	}, [phoneInput, requestOtpMutation, t]);
+
+	const handleResendOtp = useCallback(() => {
+		if (requestOtpMutation.isPending || resendCooldown > 0) return;
+		const target = normalizedPhone || normalizeIranianMobile(phoneInput);
+		if (!target) {
+			setStep("phone");
+			return;
+		}
+		requestOtpMutation.mutate({ phone_number: target });
+	}, [normalizedPhone, phoneInput, requestOtpMutation, resendCooldown]);
+
+	const handleVerifyOtp = useCallback(() => {
+		if (verifyOtpMutation.isPending) return;
+		const error = getOtpCodeError(otpCode, codeLength);
+		if (error) {
+			setOtpError(error);
+			return;
+		}
+		const target = normalizedPhone || normalizeIranianMobile(phoneInput);
+		if (!target) {
+			setStep("phone");
+			return;
+		}
+		setOtpError("");
+		verifyOtpMutation.mutate({
+			phone_number: target,
+			code: sanitizeOtpCode(otpCode, codeLength),
+		});
+	}, [
+		codeLength,
+		normalizedPhone,
+		otpCode,
+		phoneInput,
+		verifyOtpMutation,
+	]);
+
+	const handleChangePhone = useCallback(() => {
+		if (verifyOtpMutation.isPending || requestOtpMutation.isPending) return;
+		setStep("phone");
+		setOtpCode("");
+		setOtpError("");
+	}, [requestOtpMutation.isPending, verifyOtpMutation.isPending]);
 
 	return {
-		isPending: isPending || isPopupOpen,
-		handleGoogleLogin,
+		step,
+		phoneInput,
+		normalizedPhone,
+		otpCode,
+		codeLength,
+		resendCooldown,
+		phoneError,
+		otpError,
+		isRequestingOtp: requestOtpMutation.isPending,
+		isVerifyingOtp: verifyOtpMutation.isPending,
+		handlePhoneChange,
+		handleOtpChange,
+		handleRequestOtp,
+		handleResendOtp,
+		handleVerifyOtp,
+		handleChangePhone,
 	};
 }

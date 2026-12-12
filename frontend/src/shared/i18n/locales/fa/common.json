@@ -81,7 +81,10 @@
 		"passwordNeedsLetterAndNumber": "رمز عبور باید شامل حروف و اعداد باشد.",
 		"phoneRequired": "شماره تلفن الزامی است.",
 		"phoneInvalid": "شماره تلفن معتبر وارد کنید.",
-		"phoneLengthRange": "شماره تلفن باید بین 7 تا 15 رقم باشد."
+		"phoneLengthRange": "شماره تلفن باید بین 7 تا 15 رقم باشد.",
+		"iranianPhoneInvalid": "شماره موبایل معتبر ایرانی وارد کنید (مثلاً 09123456789).",
+		"otpRequired": "کد تایید الزامی است.",
+		"otpLength": "کد تایید باید {{length}} رقم باشد."
 	},
 	"passwordRules": {
 		"ariaLabel": "قوانین رمز عبور",

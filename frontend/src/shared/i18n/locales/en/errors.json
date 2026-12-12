@@ -15,7 +15,18 @@
 		"googleNotConfigured": "Google Sign-In is not configured on the server",
 		"googleTokenInvalid": "Invalid or expired Google authentication token",
 		"googleEmailUnverified": "Your Google account email must be verified",
-		"googleAuthFailed": "Google authentication failed. Please try again"
+		"googleAuthFailed": "Google authentication failed. Please try again",
+		"phoneRequired": "Phone number is required",
+		"invalidIranianPhone": "Please enter a valid Iranian mobile number (e.g. 09123456789)",
+		"otpCodeRequired": "Verification code is required",
+		"otpInvalid": "Invalid verification code",
+		"otpExpired": "Verification code has expired. Please request a new code",
+		"otpExpiredOrInvalid": "No active verification code found. Please request a new code",
+		"otpTooManyAttempts": "Too many failed attempts. Please request a new code",
+		"otpCooldown": "Please wait {{seconds}} seconds before requesting another code",
+		"otpSendFailed": "Failed to send verification code. Please try again",
+		"otpProviderNotConfigured": "SMS OTP provider is not configured on the server",
+		"otpAuthFailed": "Phone authentication failed. Please try again"
 	},
 	"validation": {
 		"entryRequired": "{{entry}} is required",

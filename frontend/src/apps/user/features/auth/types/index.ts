@@ -1,6 +1,17 @@
-export interface GoogleAuthVariables {
-	access_token?: string;
-	id_token?: string;
+export interface OtpRequestVariables {
+	phone_number: string;
+}
+
+export interface OtpRequestReturn {
+	phone_number: string;
+	expires_in: number;
+	resend_after: number;
+	code_length: number;
+}
+
+export interface OtpVerifyVariables {
+	phone_number: string;
+	code: string;
 }
 
 export interface UserInfo {

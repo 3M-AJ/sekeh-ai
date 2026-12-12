@@ -1,3 +1,3 @@
 export { default as LoginPage } from "./pages/LoginPage";
-export { default as GoogleAuthButton } from "./components/GoogleAuthButton";
+export { default as PhoneOtpForm } from "./components/PhoneOtpForm";
 export { useLoginPage } from "./hooks/useLoginPage";

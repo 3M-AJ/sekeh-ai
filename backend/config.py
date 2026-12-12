@@ -75,6 +75,15 @@ class Config:
     GOOGLE_CLIENT_ID = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
 
     # =========================
+    # Phone OTP Authentication
+    # =========================
+    OTP_PROVIDER = (os.getenv("OTP_PROVIDER") or "terminal").strip().lower()
+    OTP_CODE_LENGTH = _env_int("OTP_CODE_LENGTH", 6)
+    OTP_TTL_SECONDS = _env_int("OTP_TTL_SECONDS", 120)
+    OTP_RESEND_COOLDOWN_SECONDS = _env_int("OTP_RESEND_COOLDOWN_SECONDS", 60)
+    OTP_MAX_ATTEMPTS = _env_int("OTP_MAX_ATTEMPTS", 5)
+
+    # =========================
     # OpenAI-compatible Chat LLM
     # =========================
     LLM_BASE_URL = os.getenv("LLM_BASE_URL")

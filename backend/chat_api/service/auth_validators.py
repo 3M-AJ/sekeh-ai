@@ -11,8 +11,35 @@ _username_re = re.compile(r"^[a-z0-9._-]+$")
 # basic email pattern
 _email_re = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
-# iran phone numbers: 0912..., +98912..., 98912...
-_phone_re = re.compile(r"^(\+98|98|0)?9\d{9}$")
+# iran phone numbers: 0912..., +98912..., 0098912..., 98912..., 912...
+_phone_re = re.compile(r"^(?:(?:\+|00)?98|0)?(9\d{9})$")
+
+_DIGIT_TRANSLATION_TABLE = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def to_ascii_digits(value: str) -> str:
+    """Convert Persian and Arabic-Indic digits to ASCII 0-9."""
+    return (value or "").translate(_DIGIT_TRANSLATION_TABLE)
+
+
+def normalize_iranian_phone(phone: str | None) -> str | None:
+    """
+    Normalize an Iranian mobile phone number into canonical ``09XXXXXXXXX`` format.
+
+    Accepts ``09123456789``, ``+989123456789``, ``00989123456789``,
+    ``989123456789``, or ``9123456789`` (with ASCII, Persian, or Arabic digits
+    and optional spaces/dashes/parentheses). Returns ``None`` when invalid.
+    """
+    if phone is None:
+        return None
+    cleaned = to_ascii_digits(str(phone))
+    cleaned = re.sub(r"[\s\-()]+", "", cleaned).strip()
+    if not cleaned:
+        return None
+    match = _phone_re.match(cleaned)
+    if not match:
+        return None
+    return f"0{match.group(1)}"
 
 
 def validate_username(username: str):
@@ -83,7 +110,7 @@ def validate_phone_number(phone: str):
     if not phone:
         return None
 
-    phone = phone.strip()
+    phone = to_ascii_digits(phone).strip()
 
     if len(phone) > 20:
         return ("validation.entryTooLong", {"entry": "phone", "max": 20})
