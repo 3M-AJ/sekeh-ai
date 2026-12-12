@@ -1,6 +1,9 @@
 import { LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+// Components
+import Button from "@/shared/components/ui/Button";
+
 interface GoogleAuthButtonProps {
 	onClick: () => void;
 	isLoading?: boolean;
@@ -42,11 +45,11 @@ export default function GoogleAuthButton({
 	const { t } = useTranslation("common");
 
 	return (
-		<button
-			type="button"
+		<Button
+			variant="outline"
 			onClick={onClick}
 			disabled={disabled || isLoading}
-			className="flex h-14 w-full cursor-pointer items-center justify-center gap-3.5 rounded-full border border-neutral-300 bg-[#f2f2f2] px-6 text-base font-semibold text-[#1f1f1f] shadow-sm transition-all duration-150 hover:bg-[#e5e5e5] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 dark:border-neutral-600 dark:bg-[#b5b5b5] dark:text-[#111111] dark:hover:bg-[#c7c7c7]">
+			className="h-14 w-full gap-3.5 bg-surface px-6 text-base shadow-sm hover:bg-accent-soft active:scale-[0.99]">
 			{isLoading ? (
 				<>
 					<LoaderCircle className="size-5 animate-spin" />
@@ -58,6 +61,6 @@ export default function GoogleAuthButton({
 					<span>{t("auth.login.continueWithGoogle")}</span>
 				</>
 			)}
-		</button>
+		</Button>
 	);
 }

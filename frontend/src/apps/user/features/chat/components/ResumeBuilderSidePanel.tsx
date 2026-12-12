@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { useTranslation } from "react-i18next";
 import {
 	CheckCircle2,
 	ClipboardList,
@@ -35,6 +36,8 @@ interface ResumeBuilderSidePanelProps {
 type PanelTab = "gaps" | "form" | "preview";
 
 function LiveResumePreview({ data }: { data: ResumeSchema }) {
+	const { t } = useTranslation("common");
+	const listSeparator = t("resumeBuilder.preview.listSeparator");
 	const fullName =
 		data.personal_info.full_name ||
 		[data.personal_info.first_name, data.personal_info.last_name]
@@ -44,7 +47,7 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 	const contacts = [
 		[data.contact_info.city, data.contact_info.country]
 			.filter(Boolean)
-			.join("، "),
+			.join(listSeparator),
 		data.contact_info.phone,
 		data.contact_info.email,
 		data.contact_info.linkedin,
@@ -70,8 +73,7 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 	if (!hasAnyContent) {
 		return (
 			<p className="py-4 text-center text-xs text-text-muted">
-				هنوز اطلاعاتی ثبت نشده است. در گفتگو بنویسید یا از تب «فرم رزومه» وارد
-				کنید.
+				{t("resumeBuilder.preview.emptyChat")}
 			</p>
 		);
 	}
@@ -97,21 +99,27 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.professional_summary ? (
 				<div>
-					<h5 className="font-semibold text-accent">خلاصه حرفه‌ای</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.professionalSummary")}
+					</h5>
 					<p className="mt-1 leading-relaxed">{data.professional_summary}</p>
 				</div>
 			) : null}
 
 			{data.career_objective ? (
 				<div>
-					<h5 className="font-semibold text-accent">هدف شغلی</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.careerObjective")}
+					</h5>
 					<p className="mt-1 leading-relaxed">{data.career_objective}</p>
 				</div>
 			) : null}
 
 			{data.work_experiences.length > 0 ? (
 				<div>
-					<h5 className="font-semibold text-accent">سوابق کاری</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.workExperiences")}
+					</h5>
 					<div className="mt-1.5 flex flex-col gap-2">
 						{data.work_experiences.map((job, idx) => {
 							const dateLabel =
@@ -119,11 +127,11 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 								[
 									job.start_date || job.start_date_raw?.raw_value,
 									job.is_current
-										? "اکنون"
+										? t("resumeBuilder.preview.present")
 										: job.end_date || job.end_date_raw?.raw_value,
 								]
 									.filter(Boolean)
-									.join(" تا ");
+									.join(t("resumeBuilder.preview.dateRangeSeparator"));
 							return (
 								<div
 									key={`pv-work-${idx}`}
@@ -132,7 +140,8 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 										<span className="font-semibold">
 											{[job.job_title, job.company_name]
 												.filter(Boolean)
-												.join(" — ") || "سابقه کاری"}
+												.join(" — ") ||
+												t("resumeBuilder.preview.workFallbackTitle")}
 										</span>
 										{dateLabel ? (
 											<span className="text-[11px] text-text-muted">
@@ -167,7 +176,9 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.educations.length > 0 ? (
 				<div>
-					<h5 className="font-semibold text-accent">تحصیلات</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.educations")}
+					</h5>
 					<div className="mt-1.5 flex flex-col gap-1.5">
 						{data.educations.map((edu, idx) => (
 							<div
@@ -180,7 +191,8 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 								</p>
 								{edu.relevant_courses.length > 0 ? (
 									<p className="mt-0.5 text-[11px] text-text-muted">
-										دروس مرتبط: {edu.relevant_courses.join("، ")}
+										{t("resumeBuilder.preview.relevantCoursesPrefix")}
+										{edu.relevant_courses.join(listSeparator)}
 									</p>
 								) : null}
 							</div>
@@ -191,7 +203,9 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.skills.length > 0 ? (
 				<div>
-					<h5 className="font-semibold text-accent">مهارت‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.skills")}
+					</h5>
 					<div className="mt-1.5 flex flex-wrap gap-1.5">
 						{data.skills.map((skill) => (
 							<span
@@ -207,14 +221,18 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.tools_platforms.length > 0 ? (
 				<div>
-					<h5 className="font-semibold text-accent">ابزارها و پلتفرم‌ها</h5>
-					<p className="mt-1">{data.tools_platforms.join("، ")}</p>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.toolsPlatforms")}
+					</h5>
+					<p className="mt-1">{data.tools_platforms.join(listSeparator)}</p>
 				</div>
 			) : null}
 
 			{data.projects.length > 0 ? (
 				<div>
-					<h5 className="font-semibold text-accent">پروژه‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.projects")}
+					</h5>
 					<div className="mt-1.5 flex flex-col gap-1.5">
 						{data.projects.map((proj, idx) => (
 							<div
@@ -230,7 +248,8 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 								) : null}
 								{proj.tech_stack.length > 0 ? (
 									<p className="mt-0.5 text-[11px] text-text-muted">
-										فناوری‌ها: {proj.tech_stack.join("، ")}
+										{t("resumeBuilder.preview.techStackPrefix")}
+										{proj.tech_stack.join(listSeparator)}
 									</p>
 								) : null}
 							</div>
@@ -241,7 +260,9 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.languages.length > 0 ? (
 				<div>
-					<h5 className="font-semibold text-accent">زبان‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.languages")}
+					</h5>
 					<div className="mt-1 flex flex-wrap gap-1.5">
 						{data.languages.map((lang) => (
 							<span
@@ -257,7 +278,9 @@ function LiveResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.certificates.length > 0 ? (
 				<div>
-					<h5 className="font-semibold text-accent">گواهینامه‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.certificates")}
+					</h5>
 					<ul className="mt-1 list-inside list-disc space-y-0.5 text-[11px]">
 						{data.certificates.map((cert, idx) => (
 							<li key={`pv-cert-${idx}`}>
@@ -282,6 +305,7 @@ export default function ResumeBuilderSidePanel({
 	onExportPdf,
 	onExportDocx,
 }: ResumeBuilderSidePanelProps) {
+	const { t } = useTranslation("common");
 	const [activeTab, setActiveTab] = useState<PanelTab>("gaps");
 	const [customTitle, setCustomTitle] = useState("");
 
@@ -300,14 +324,19 @@ export default function ResumeBuilderSidePanel({
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
 						<span className="size-2.5 rounded-full bg-match ring-4 ring-match-soft" />
-						<h2 className="text-sm font-bold text-primary-text">وضعیت رزومه</h2>
+						<h2 className="text-sm font-bold text-primary-text">
+							{t("resumeBuilder.panel.statusTitle")}
+						</h2>
 					</div>
 					<Badge variant={isSaved ? "success" : "info"} className="text-[11px]">
 						{isSaved
-							? "ذخیره‌شده"
+							? t("resumeBuilder.statusFinalized")
 							: state?.is_complete
-								? "آماده ذخیره"
-								: `سوال ${toPersianDigits(state?.question_count ?? 0)} از ${toPersianDigits(state?.max_questions ?? 8)}`}
+								? t("resumeBuilder.panel.readyToSave")
+								: t("resumeBuilder.questionCounter", {
+										current: toPersianDigits(state?.question_count ?? 0),
+										total: toPersianDigits(state?.max_questions ?? 8),
+									})}
 					</Badge>
 				</div>
 
@@ -315,15 +344,17 @@ export default function ResumeBuilderSidePanel({
 				<div className="mt-3 flex items-center gap-3 rounded-xl bg-accent-soft/60 p-3">
 					<div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-background text-base font-extrabold text-accent shadow-xs ring-2 ring-accent/25">
 						{hasContent || scoreRounded > 0
-							? `${toPersianDigits(scoreRounded)}٪`
+							? t("resumeBuilder.percentValue", {
+									value: toPersianDigits(scoreRounded),
+								})
 							: "—"}
 					</div>
 					<div className="min-w-0 flex-1">
 						<p className="text-xs font-bold text-primary-text">
-							امتیاز پوشش اطلاعات
+							{t("resumeBuilder.coverageTitle")}
 						</p>
 						<p className="mt-0.5 text-[11px] leading-relaxed text-text-muted">
-							با کامل‌تر شدن بخش‌های رزومه افزایش پیدا می‌کند.
+							{t("resumeBuilder.panel.coverageHint")}
 						</p>
 						<div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface">
 							<div
@@ -350,7 +381,10 @@ export default function ResumeBuilderSidePanel({
 										<span>
 											{toPersianDigits(node.filled_fields)}/
 											{toPersianDigits(node.total_fields)} (
-											{toPersianDigits(pct)}٪)
+											{t("resumeBuilder.percentValue", {
+												value: toPersianDigits(pct),
+											})}
+											)
 										</span>
 									</div>
 									<div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface">
@@ -418,11 +452,21 @@ export default function ResumeBuilderSidePanel({
 					[
 						{
 							id: "gaps",
-							label: `کمبودها (${toPersianDigits(deficiencies.length)})`,
+							label: t("resumeBuilder.panel.tabGaps", {
+								count: toPersianDigits(deficiencies.length),
+							}),
 							icon: ClipboardList,
 						},
-						{ id: "form", label: "فرم رزومه", icon: PenLine },
-						{ id: "preview", label: "پیش‌نمایش", icon: Eye },
+						{
+							id: "form",
+							label: t("resumeBuilder.panel.tabForm"),
+							icon: PenLine,
+						},
+						{
+							id: "preview",
+							label: t("resumeBuilder.panel.tabPreview"),
+							icon: Eye,
+						},
 					] as const
 				).map(({ id, label, icon: Icon }) => (
 					<button
@@ -446,12 +490,12 @@ export default function ResumeBuilderSidePanel({
 				{activeTab === "gaps" ? (
 					<div>
 						<h3 className="mb-2.5 text-xs font-bold text-primary-text">
-							موارد نیازمند تکمیل
+							{t("resumeBuilder.gapsHeading")}
 						</h3>
 						{deficiencies.length === 0 ? (
 							<div className="flex items-center gap-2 rounded-xl bg-match-soft p-3 text-xs text-match">
 								<CheckCircle2 className="size-4 shrink-0" />
-								<span>اطلاعات اصلی رزومه کامل به نظر می‌رسد.</span>
+								<span>{t("resumeBuilder.panel.noGaps")}</span>
 							</div>
 						) : (
 							<ul className="space-y-2">
@@ -483,7 +527,7 @@ export default function ResumeBuilderSidePanel({
 						{/* Save to My Resumes */}
 						<div className="border-t border-border pt-3">
 							<label className="mb-1 block text-[11px] font-medium text-text-muted">
-								عنوان رزومه برای ذخیره در «رزومه‌های من» (اختیاری)
+								{t("resumeBuilder.panel.saveTitleLabel")}
 							</label>
 							<div className="flex flex-col gap-2 sm:flex-row">
 								<input
@@ -491,7 +535,7 @@ export default function ResumeBuilderSidePanel({
 									maxLength={120}
 									value={customTitle}
 									onChange={(e) => setCustomTitle(e.target.value)}
-									placeholder="مثلاً: رزومه توسعه‌دهنده پایتون"
+									placeholder={t("resumeBuilder.panel.saveTitlePlaceholder")}
 									className="h-9 flex-1 rounded-lg border border-border bg-surface/40 px-2.5 text-xs text-primary-text placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
 								/>
 								<Button
@@ -502,16 +546,20 @@ export default function ResumeBuilderSidePanel({
 										void onConfirmResume(customTitle.trim() || undefined)
 									}>
 									<Save className="size-3.5" />
-									<span>{isSaved ? "به‌روزرسانی رزومه" : "ذخیره در رزومه‌ها"}</span>
+									<span>
+										{isSaved
+											? t("resumeBuilder.panel.updateResume")
+											: t("resumeBuilder.panel.saveToResumes")}
+									</span>
 								</Button>
 							</div>
 							{isSaved ? (
 								<div className="mt-2 flex items-center justify-between rounded-lg bg-match-soft px-2.5 py-2 text-[11px] text-primary-text">
-									<span>در «رزومه‌های من» ذخیره شد.</span>
+									<span>{t("resumeBuilder.panel.savedInMyResumes")}</span>
 									<Link
 										to="/resume"
 										className="font-semibold text-accent underline underline-offset-4">
-										مشاهده رزومه‌ها
+										{t("resumeBuilder.panel.viewResumes")}
 									</Link>
 								</div>
 							) : null}

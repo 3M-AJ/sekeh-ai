@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
+import { resolveApiError } from "@/shared/api/resolveApiError";
 import i18n from "@/shared/i18n";
 import {
 	getStorageItem,
@@ -29,10 +30,10 @@ function isCanceledError(err: unknown): boolean {
 
 function extractApiErrorMessage(err: unknown, fallback: string): string {
 	if (typeof err === "object" && err !== null) {
-		const ax = err as AxiosError<{ error?: string; message?: string }>;
-		const apiMsg = ax.response?.data?.error || ax.response?.data?.message;
-		if (typeof apiMsg === "string" && apiMsg.trim()) {
-			return apiMsg.trim();
+		const ax = err as AxiosError<unknown>;
+		if (ax.response?.data) {
+			const resolved = resolveApiError(ax.response.data);
+			if (resolved.message) return resolved.message;
 		}
 	}
 	if (err instanceof Error && err.message.trim()) {

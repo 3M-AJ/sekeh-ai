@@ -95,12 +95,17 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
 
     # ── Resume 4xxx ────────────────────────────────────────────
     "resume.notFound": ErrorEntry(4001, 404, "Resume not found"),
+    "resume.sessionNotFound": ErrorEntry(4002, 404, "Resume builder session not found or expired"),
     "resume.invalidAction": ErrorEntry(4101, 400, "Invalid action for resume_builder"),
     "resume.contentRequired": ErrorEntry(4102, 400, "Content is required"),
     "resume.invalidResumeData": ErrorEntry(4103, 400, "resume_data must be an object"),
+    "resume.sessionConflict": ErrorEntry(4104, 409, "A concurrent answer was submitted for this session. Please refresh."),
+    "resume.validationFailed": ErrorEntry(4105, 400, "Invalid resume builder input"),
     "resume.infoIncomplete": ErrorEntry(4201, 400, "Resume information is incomplete"),
     "resume.invalidLlmOutput": ErrorEntry(4202, 500, "Invalid resume builder output"),
     "resume.builderError": ErrorEntry(4203, 500, "Resume builder processing error"),
+    "resume.llmTimeout": ErrorEntry(4204, 504, "AI service timed out while processing your resume. Please try again."),
+    "resume.exportRenderFailed": ErrorEntry(4205, 500, "Failed to render resume export file"),
 
     # ── Job search 5xxx ────────────────────────────────────────
     "jobsearch.alreadyCompleted": ErrorEntry(5001, 409, "This job search chat has already completed. Create a new chat to run another search."),

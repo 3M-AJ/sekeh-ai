@@ -68,12 +68,17 @@
 	},
 	"resume": {
 		"notFound": "Resume not found",
+		"sessionNotFound": "Resume builder session not found or expired",
 		"invalidAction": "Invalid action for resume_builder",
 		"contentRequired": "Content is required",
 		"invalidResumeData": "resume_data must be an object",
+		"sessionConflict": "A concurrent answer was submitted for this session. Please refresh.",
+		"validationFailed": "Invalid resume builder input",
 		"infoIncomplete": "Resume information is incomplete",
 		"invalidLlmOutput": "Invalid resume builder output",
-		"builderError": "Resume builder processing error"
+		"builderError": "Resume builder processing error",
+		"llmTimeout": "AI service timed out while processing your resume. Please try again.",
+		"exportRenderFailed": "Failed to render resume export file"
 	},
 	"jobsearch": {
 		"alreadyCompleted": "This job search chat has already completed. Create a new chat to run another search.",

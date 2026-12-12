@@ -120,17 +120,33 @@ def upgrade(conn, inspector, dialect_name: str):
 
     # 9. created_at / updated_at
     if "created_at" not in cols:
-        conn.execute(
-            text(
-                f"ALTER TABLE users ADD COLUMN created_at {ts_type} NOT NULL DEFAULT {ts_default}"
+        if is_pg:
+            conn.execute(
+                text(
+                    f"ALTER TABLE users ADD COLUMN created_at {ts_type} NOT NULL DEFAULT {ts_default}"
+                )
             )
-        )
+        else:
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN created_at {ts_type}"))
+            conn.execute(
+                text(
+                    "UPDATE users SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL"
+                )
+            )
     if "updated_at" not in cols:
-        conn.execute(
-            text(
-                f"ALTER TABLE users ADD COLUMN updated_at {ts_type} NOT NULL DEFAULT {ts_default}"
+        if is_pg:
+            conn.execute(
+                text(
+                    f"ALTER TABLE users ADD COLUMN updated_at {ts_type} NOT NULL DEFAULT {ts_default}"
+                )
             )
-        )
+        else:
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN updated_at {ts_type}"))
+            conn.execute(
+                text(
+                    "UPDATE users SET updated_at = CURRENT_TIMESTAMP WHERE updated_at IS NULL"
+                )
+            )
 
     # 10. password_hash (add as nullable if missing; otherwise drop NOT NULL)
     pw_col = cols.get("password_hash")

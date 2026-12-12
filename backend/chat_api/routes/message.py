@@ -1043,9 +1043,9 @@ def patch_chat_resume_builder_data(chat_id: int):
             message="اطلاعات رزومه به‌روزرسانی شد.",
             http_status=200,
         )
-    except (ValueError, ValidationError) as exc:
+    except (ValueError, ValidationError):
         db.session.rollback()
-        return api_error_from_key("resume.invalidResumeData", error=str(exc))
+        return api_error_from_key("resume.invalidResumeData")
 
 
 @message_bp.route("/chats/<int:chat_id>/resume-builder/export/json", methods=["GET"])
@@ -1088,9 +1088,9 @@ def export_chat_resume_builder_pdf(chat_id: int):
                 "X-Content-Type-Options": "nosniff",
             },
         )
-    except RuntimeError as exc:
+    except RuntimeError:
         current_app.logger.exception("Chat resume PDF rendering failed for chat %s", chat_id)
-        return api_error_from_key("generic.unknown", error=str(exc))
+        return api_error_from_key("resume.exportRenderFailed")
 
 
 @message_bp.route("/chats/<int:chat_id>/resume-builder/export/docx", methods=["GET"])
@@ -1116,6 +1116,6 @@ def export_chat_resume_builder_docx(chat_id: int):
                 "X-Content-Type-Options": "nosniff",
             },
         )
-    except RuntimeError as exc:
+    except RuntimeError:
         current_app.logger.exception("Chat resume DOCX rendering failed for chat %s", chat_id)
-        return api_error_from_key("generic.unknown", error=str(exc))
+        return api_error_from_key("resume.exportRenderFailed")

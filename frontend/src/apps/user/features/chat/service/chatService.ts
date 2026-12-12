@@ -10,6 +10,7 @@ import type {
 } from "@/apps/user/features/chat/types";
 import type { ResumeSchema } from "@/apps/user/features/resume-builder/types";
 import type { CatalogJobItem } from "@/shared/types";
+import i18n from "@/shared/i18n";
 import { getStorageItem } from "@/shared/lib/storage";
 
 export interface CatalogJobsListReturn {
@@ -126,7 +127,7 @@ const chatAPI = {
 			},
 		);
 		if (!response.ok) {
-			throw new Error("دریافت فایل رزومه با خطا مواجه شد.");
+			throw new Error(i18n.t("errors:resume.exportRenderFailed"));
 		}
 		const blob = await response.blob();
 		const url = URL.createObjectURL(blob);

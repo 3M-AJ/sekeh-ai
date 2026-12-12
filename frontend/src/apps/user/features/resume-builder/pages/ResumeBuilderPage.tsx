@@ -26,6 +26,8 @@ import {
 import type { ResumeSchema } from "@/apps/user/features/resume-builder/types";
 
 function StructuredResumePreview({ data }: { data: ResumeSchema }) {
+	const { t } = useTranslation("common");
+	const listSeparator = t("resumeBuilder.preview.listSeparator");
 	const fullName =
 		data.personal_info.full_name ||
 		[data.personal_info.first_name, data.personal_info.last_name]
@@ -35,7 +37,7 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 	const contacts = [
 		[data.contact_info.city, data.contact_info.country]
 			.filter(Boolean)
-			.join("، "),
+			.join(listSeparator),
 		data.contact_info.phone,
 		data.contact_info.email,
 		data.contact_info.linkedin,
@@ -61,7 +63,7 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 	if (!hasAnyContent) {
 		return (
 			<p className="text-sm text-text-muted">
-				هنوز داده ساختاریافته‌ای ثبت نشده است.
+				{t("resumeBuilder.preview.empty")}
 			</p>
 		);
 	}
@@ -89,7 +91,9 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.professional_summary && (
 				<div>
-					<h5 className="font-semibold text-accent">خلاصه حرفه‌ای</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.professionalSummary")}
+					</h5>
 					<p className="mt-1 leading-relaxed text-primary-text">
 						{data.professional_summary}
 					</p>
@@ -98,7 +102,9 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.career_objective && (
 				<div>
-					<h5 className="font-semibold text-accent">هدف شغلی</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.careerObjective")}
+					</h5>
 					<p className="mt-1 leading-relaxed text-primary-text">
 						{data.career_objective}
 					</p>
@@ -107,7 +113,9 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.work_experiences.length > 0 && (
 				<div>
-					<h5 className="font-semibold text-accent">سوابق کاری</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.workExperiences")}
+					</h5>
 					<div className="mt-2 flex flex-col gap-3">
 						{data.work_experiences.map((job, idx) => {
 							const dateLabel =
@@ -115,11 +123,11 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 								[
 									job.start_date || job.start_date_raw?.raw_value,
 									job.is_current
-										? "اکنون"
+										? t("resumeBuilder.preview.present")
 										: job.end_date || job.end_date_raw?.raw_value,
 								]
 									.filter(Boolean)
-									.join(" تا ");
+									.join(t("resumeBuilder.preview.dateRangeSeparator"));
 							return (
 								<div
 									key={`${job.company_name ?? "job"}-${idx}`}
@@ -128,7 +136,8 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 										<span className="font-semibold">
 											{[job.job_title, job.company_name]
 												.filter(Boolean)
-												.join(" — ") || "سابقه کاری"}
+												.join(" — ") ||
+												t("resumeBuilder.preview.workFallbackTitle")}
 										</span>
 										{dateLabel && (
 											<span className="text-xs text-text-muted">
@@ -163,7 +172,9 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.internships.length > 0 && (
 				<div>
-					<h5 className="font-semibold text-accent">کارآموزی</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.internships")}
+					</h5>
 					<div className="mt-2 flex flex-col gap-2">
 						{data.internships.map((intern, idx) => (
 							<div
@@ -182,7 +193,9 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.educations.length > 0 && (
 				<div>
-					<h5 className="font-semibold text-accent">تحصیلات</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.educations")}
+					</h5>
 					<div className="mt-2 flex flex-col gap-2">
 						{data.educations.map((edu, idx) => (
 							<div
@@ -195,7 +208,8 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 								</p>
 								{edu.relevant_courses.length > 0 && (
 									<p className="mt-1 text-xs text-text-muted">
-										دروس مرتبط: {edu.relevant_courses.join("، ")}
+										{t("resumeBuilder.preview.relevantCoursesPrefix")}
+										{edu.relevant_courses.join(listSeparator)}
 									</p>
 								)}
 							</div>
@@ -206,7 +220,9 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.skills.length > 0 && (
 				<div>
-					<h5 className="font-semibold text-accent">مهارت‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.skills")}
+					</h5>
 					<div className="mt-2 flex flex-wrap gap-1.5">
 						{data.skills.map((skill) => (
 							<span
@@ -222,16 +238,20 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.tools_platforms.length > 0 && (
 				<div>
-					<h5 className="font-semibold text-accent">ابزارها و پلتفرم‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.toolsPlatforms")}
+					</h5>
 					<p className="mt-1 text-xs text-primary-text">
-						{data.tools_platforms.join("، ")}
+						{data.tools_platforms.join(listSeparator)}
 					</p>
 				</div>
 			)}
 
 			{data.projects.length > 0 && (
 				<div>
-					<h5 className="font-semibold text-accent">پروژه‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.projects")}
+					</h5>
 					<div className="mt-2 flex flex-col gap-2">
 						{data.projects.map((proj, idx) => (
 							<div
@@ -247,7 +267,8 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 								)}
 								{proj.tech_stack.length > 0 && (
 									<p className="mt-1 text-xs text-text-muted">
-										فناوری‌ها: {proj.tech_stack.join("، ")}
+										{t("resumeBuilder.preview.techStackPrefix")}
+										{proj.tech_stack.join(listSeparator)}
 									</p>
 								)}
 							</div>
@@ -258,7 +279,9 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.languages.length > 0 && (
 				<div>
-					<h5 className="font-semibold text-accent">زبان‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.languages")}
+					</h5>
 					<div className="mt-1 flex flex-wrap gap-2 text-xs">
 						{data.languages.map((lang) => (
 							<span
@@ -274,7 +297,9 @@ function StructuredResumePreview({ data }: { data: ResumeSchema }) {
 
 			{data.certificates.length > 0 && (
 				<div>
-					<h5 className="font-semibold text-accent">گواهینامه‌ها</h5>
+					<h5 className="font-semibold text-accent">
+						{t("resumeBuilder.preview.certificates")}
+					</h5>
 					<ul className="mt-1 list-inside list-disc space-y-1 text-xs">
 						{data.certificates.map((cert, idx) => (
 							<li key={`${cert.name}-${idx}`}>
@@ -514,9 +539,13 @@ export default function ResumeBuilderPage() {
 							<div className="flex items-center justify-between gap-2">
 								<span className="text-xs font-semibold text-accent">
 									{session.next_question
-										? `${t("resumeBuilder.questionStep")} (${toPersianDigits(
-												session.question_count,
-											)} از ${toPersianDigits(session.max_questions)})`
+										? `${t("resumeBuilder.questionStep")} (${t(
+												"resumeBuilder.questionProgress",
+												{
+													current: toPersianDigits(session.question_count),
+													total: toPersianDigits(session.max_questions),
+												},
+											)})`
 										: t("resumeBuilder.completedBadge")}
 								</span>
 								<span className="rounded-full bg-surface px-2.5 py-0.5 text-xs text-text-muted">
@@ -671,7 +700,9 @@ export default function ResumeBuilderPage() {
 									</p>
 								</div>
 								<div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent-soft text-base font-bold text-accent">
-									{toPersianDigits(scoreRounded)}٪
+									{t("resumeBuilder.percentValue", {
+										value: toPersianDigits(scoreRounded),
+									})}
 								</div>
 							</div>
 
@@ -694,7 +725,10 @@ export default function ResumeBuilderPage() {
 														<span>
 															{toPersianDigits(node.filled_fields)}/
 															{toPersianDigits(node.total_fields)} (
-															{toPersianDigits(pct)}٪)
+															{t("resumeBuilder.percentValue", {
+																value: toPersianDigits(pct),
+															})}
+															)
 														</span>
 													</div>
 													<div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface">

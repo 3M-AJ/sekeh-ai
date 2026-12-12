@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import {
 	BriefcaseBusiness,
@@ -29,11 +29,8 @@ import {
 	isChatModeDisabled,
 	modeBadgeVariant,
 } from "@/apps/user/features/chat/utils/modeBadge";
-import { chatAPI } from "@/apps/user/features/chat/service/chatService";
 import { toPersianDigits } from "@/apps/user/features/resume-builder/hooks/useResumeBuilder";
-import type { ResumeSchema } from "@/apps/user/features/resume-builder/types";
 import { cn } from "@/shared/lib/cn";
-import { toast } from "@/shared/lib/toast";
 
 // Hooks
 import { useChatPage } from "@/apps/user/features/chat/hooks";
@@ -81,7 +78,12 @@ export default function ChatPage() {
 		activeBilling,
 		interviewState,
 		resumeBuilderState,
-		refetchMessages,
+		mobileShowResumePanel,
+		setMobileShowResumePanel,
+		isSavingResumeForm,
+		downloadingFormat,
+		handleSaveResumeForm,
+		handleExportResume,
 		composerPlaceholder,
 		error,
 		setError,
@@ -94,47 +96,11 @@ export default function ChatPage() {
 		handleFormSubmit,
 	} = useChatPage();
 
-	const [mobileShowResumePanel, setMobileShowResumePanel] = useState(false);
-	const [isSavingResumeForm, setIsSavingResumeForm] = useState(false);
-	const [downloadingFormat, setDownloadingFormat] = useState<
-		"json" | "pdf" | "docx" | null
-	>(null);
-
 	if (chat && isChatModeDisabled(mode)) {
 		return <Navigate to="/chats" replace />;
 	}
 
 	const isResumeBuilderMode = mode === "resume_builder";
-
-	async function handleSaveResumeForm(updated: ResumeSchema) {
-		if (!chat) return;
-		setIsSavingResumeForm(true);
-		try {
-			await chatAPI.updateResumeBuilderData(chat.chat_id, updated);
-			await refetchMessages();
-			toast.success("تغییرات رزومه ذخیره و درصد تکمیل به‌روزرسانی شد.");
-		} catch {
-			toast.error("خطا در ذخیره تغییرات فرم رزومه. مقادیر واردشده را بررسی کنید.");
-		} finally {
-			setIsSavingResumeForm(false);
-		}
-	}
-
-	async function handleExportResume(format: "json" | "pdf" | "docx") {
-		if (!chat || downloadingFormat) return;
-		setDownloadingFormat(format);
-		try {
-			if (format === "json") {
-				await chatAPI.exportChatResumeJson(chat.chat_id);
-			} else {
-				await chatAPI.downloadChatResumeFile(chat.chat_id, format);
-			}
-		} catch {
-			toast.error("دریافت فایل رزومه با خطا مواجه شد.");
-		} finally {
-			setDownloadingFormat(null);
-		}
-	}
 
 	return (
 		<div className="relative flex h-full flex-col overflow-hidden">
@@ -169,17 +135,17 @@ export default function ChatPage() {
 						{mobileShowResumePanel ? (
 							<>
 								<MessageSquare className="size-3.5 text-accent" />
-								<span>بازگشت به گفتگو</span>
+								<span>{t("resumeBuilder.chat.backToChat")}</span>
 							</>
 						) : (
 							<>
 								<PanelLeft className="size-3.5 text-accent" />
 								<span>
-									وضعیت و فرم رزومه (
-									{toPersianDigits(
-										Math.round(resumeBuilderState?.coverage_score ?? 0),
-									)}
-									٪)
+									{t("resumeBuilder.chat.panelToggle", {
+										percent: toPersianDigits(
+											Math.round(resumeBuilderState?.coverage_score ?? 0),
+										),
+									})}
 								</span>
 							</>
 						)}
@@ -231,8 +197,7 @@ export default function ChatPage() {
 						message={{
 							message_id: "resume-builder-welcome",
 							role: "assistant",
-							content:
-								"سلام! برای شروع، هر چیزی درباره‌ی سابقه‌ی کاری، تحصیلات یا مهارت‌هایت می‌دانی همین‌جا بنویس. من اطلاعاتت را ساخت‌یافته می‌کنم، درصد تکمیل هر بخش را نشان می‌دهم و می‌توانی هر زمان از فرم کناری هم ویرایش کنی.",
+							content: t("resumeBuilder.chat.welcome"),
 							created_at: welcomeCreatedAt,
 							status: "sent",
 						}}
@@ -485,7 +450,7 @@ export default function ChatPage() {
 															job_id: j.job_id,
 														})
 													}
-													className="cursor-pointer rounded-lg border border-border bg-background p-2 text-right text-xs hover:border-accent">
+													className="cursor-pointer rounded-lg border border-border bg-background p-2 text-start text-xs hover:border-accent">
 													<p className="font-semibold text-primary-text">
 														{j.title}
 													</p>
@@ -599,7 +564,7 @@ export default function ChatPage() {
 					{error ? (
 						<p
 							dir="rtl"
-							className="text-right text-xs font-medium text-primary-red">
+							className="text-start text-xs font-medium text-primary-red">
 							{error}
 						</p>
 					) : null}
@@ -653,12 +618,12 @@ export default function ChatPage() {
 								aria-label={isBusy ? t("chat.stopAria") : t("chat.sendAria")}
 								className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-accent transition-all duration-150 hover:bg-accent-hover">
 								{isBusy ? (
-									<Square strokeWidth={1.5} className="size-4 text-white" />
+									<Square strokeWidth={1.5} className="size-4 text-on-accent" />
 								) : (
 									<Send
 										id="sendIcon"
 										strokeWidth={1.5}
-										className="me-px mt-0.5 size-4 -rotate-90 text-white"
+										className="me-px mt-0.5 size-4 -rotate-90 text-on-accent"
 									/>
 								)}
 							</button>
@@ -668,11 +633,12 @@ export default function ChatPage() {
 						<div
 							dir="rtl"
 							className="flex items-center justify-between text-[11px] text-text-muted">
+							<span>{t("resumeBuilder.chat.composerHint")}</span>
 							<span>
-								برای خط جدید Shift+Enter و برای ارسال Enter بزنید
-							</span>
-							<span>
-								{toPersianDigits(inputData.length)} / ۲۰۰۰۰
+								{t("resumeBuilder.chat.charCount", {
+									current: toPersianDigits(inputData.length),
+									max: toPersianDigits(20000),
+								})}
 							</span>
 						</div>
 					) : null}

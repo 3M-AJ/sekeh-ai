@@ -40,30 +40,6 @@ from ..utils.response_utils import api_error_from_key, api_ok
 resume_builder_bp = Blueprint("resume_builder", __name__)
 
 
-def api_error(message: str, http_status: int, *, data=None, code: str | None = None):
-    """Return the standard API error shape while retaining route-specific details."""
-    error_key_by_code = {
-        "INVALID_JSON": "validation.invalidJson",
-        "RESUME_NOT_FOUND": "resume.notFound",
-        "SESSION_NOT_FOUND": "resume.notFound",
-        "SESSION_CONFLICT": "chat.operationInProgress",
-        "LLM_TIMEOUT": "generic.network",
-        "LLM_EXTRACTION_FAILED": "resume.builderError",
-        "VALIDATION_ERROR": "validation.invalidJson",
-        "PDF_RENDER_ERROR": "generic.unknown",
-    }
-    key = error_key_by_code.get(code or "", "generic.unknown")
-    details = dict(data or {})
-    if code:
-        details["code"] = code
-    return api_error_from_key(
-        key,
-        http_status=http_status,
-        data=details or None,
-        error=message,
-    )
-
-
 def _format_validation_error(err: ValidationError) -> list[dict[str, str]]:
     details: list[dict[str, str]] = []
     for item in err.errors():
@@ -71,7 +47,7 @@ def _format_validation_error(err: ValidationError) -> list[dict[str, str]]:
         details.append(
             {
                 "field": loc or "body",
-                "message": str(item.get("msg", "مقدار نامعتبر است.")),
+                "message": str(item.get("msg", "Invalid value")),
             }
         )
     return details
@@ -84,16 +60,14 @@ def create_resume_builder_session():
     user_id = current_user_id()
     body = request.get_json(silent=True)
     if body is None or not isinstance(body, dict):
-        return api_error("بدنه درخواست باید یک JSON معتبر باشد.", 400, code="INVALID_JSON")
+        return api_error_from_key("validation.invalidJson")
 
     try:
         payload = CreateSessionRequest.model_validate(body)
     except ValidationError as err:
-        return api_error(
-            "اطلاعات ورودی معتبر نیست.",
-            400,
+        return api_error_from_key(
+            "resume.validationFailed",
             data={"errors": _format_validation_error(err)},
-            code="VALIDATION_ERROR",
         )
 
     try:
@@ -104,29 +78,21 @@ def create_resume_builder_session():
         )
         return api_ok(
             data=session_data,
-            message="نشست رزومه‌ساز با موفقیت ایجاد شد.",
+            message="Resume builder session created",
             http_status=201,
         )
     except ResumeNotOwnedError:
-        return api_error("رزومه انتخاب‌شده یافت نشد.", 404, code="RESUME_NOT_FOUND")
-    except ValueError as err:
-        return api_error(str(err), 400, code="VALIDATION_ERROR")
+        return api_error_from_key("resume.notFound")
+    except ValueError:
+        return api_error_from_key("resume.validationFailed")
     except LLMTimeoutError:
         db.session.rollback()
         current_app.logger.exception("LLM timeout while creating resume builder session")
-        return api_error(
-            "پاسخ سرویس هوش مصنوعی با وقفه زمانی مواجه شد. لطفاً دوباره تلاش کنید.",
-            504,
-            code="LLM_TIMEOUT",
-        )
+        return api_error_from_key("resume.llmTimeout")
     except (LLMServiceError, LLMExtractionError):
         db.session.rollback()
         current_app.logger.exception("LLM extraction failure while creating resume builder session")
-        return api_error(
-            "خطا در استخراج اطلاعات رزومه توسط سرویس هوش مصنوعی. لطفاً دوباره تلاش کنید.",
-            502,
-            code="LLM_EXTRACTION_FAILED",
-        )
+        return api_error_from_key("resume.builderError", http_status=502)
 
 
 @resume_builder_bp.route("/resume-builder/sessions/<string:session_id>", methods=["GET"])
@@ -138,7 +104,7 @@ def get_resume_builder_session(session_id: str):
         session = get_session_for_user(session_id, user_id)
         return api_ok(data=serialize_session(session), message="ok", http_status=200)
     except SessionNotFoundError:
-        return api_error("نشست رزومه‌ساز یافت نشد یا منقضی شده است.", 404, code="SESSION_NOT_FOUND")
+        return api_error_from_key("resume.sessionNotFound")
 
 
 @resume_builder_bp.route("/resume-builder/sessions/<string:session_id>/answers", methods=["POST"])
@@ -148,16 +114,14 @@ def submit_resume_builder_answer(session_id: str):
     user_id = current_user_id()
     body = request.get_json(silent=True)
     if body is None or not isinstance(body, dict):
-        return api_error("بدنه درخواست باید یک JSON معتبر باشد.", 400, code="INVALID_JSON")
+        return api_error_from_key("validation.invalidJson")
 
     try:
         payload = SubmitAnswerRequest.model_validate(body)
     except ValidationError as err:
-        return api_error(
-            "پاسخ ارسالی معتبر نیست.",
-            400,
+        return api_error_from_key(
+            "resume.validationFailed",
             data={"errors": _format_validation_error(err)},
-            code="VALIDATION_ERROR",
         )
 
     try:
@@ -168,35 +132,23 @@ def submit_resume_builder_answer(session_id: str):
         )
         return api_ok(
             data=session_data,
-            message="پاسخ با موفقیت پردازش شد.",
+            message="Answer processed",
             http_status=200,
         )
     except SessionNotFoundError:
-        return api_error("نشست رزومه‌ساز یافت نشد یا منقضی شده است.", 404, code="SESSION_NOT_FOUND")
+        return api_error_from_key("resume.sessionNotFound")
     except SessionConflictError:
-        return api_error(
-            "یک پاسخ هم‌زمان دیگر روی این نشست ثبت شده است. لطفاً وضعیت نشست را بازخوانی کنید.",
-            409,
-            code="SESSION_CONFLICT",
-        )
-    except ValueError as err:
-        return api_error(str(err), 400, code="VALIDATION_ERROR")
+        return api_error_from_key("resume.sessionConflict")
+    except ValueError:
+        return api_error_from_key("resume.validationFailed")
     except LLMTimeoutError:
         db.session.rollback()
         current_app.logger.exception("LLM timeout while processing resume builder answer")
-        return api_error(
-            "پاسخ سرویس هوش مصنوعی با وقفه زمانی مواجه شد. لطفاً دوباره تلاش کنید.",
-            504,
-            code="LLM_TIMEOUT",
-        )
+        return api_error_from_key("resume.llmTimeout")
     except (LLMServiceError, LLMExtractionError):
         db.session.rollback()
         current_app.logger.exception("LLM extraction failure while processing resume builder answer")
-        return api_error(
-            "خطا در پردازش پاسخ توسط سرویس هوش مصنوعی. لطفاً دوباره تلاش کنید.",
-            502,
-            code="LLM_EXTRACTION_FAILED",
-        )
+        return api_error_from_key("resume.builderError", http_status=502)
 
 
 @resume_builder_bp.route("/resume-builder/sessions/<string:session_id>/finalize", methods=["POST"])
@@ -208,16 +160,14 @@ def finalize_resume_builder_session(session_id: str):
     if body is None:
         body = {}
     if not isinstance(body, dict):
-        return api_error("بدنه درخواست باید یک JSON معتبر باشد.", 400, code="INVALID_JSON")
+        return api_error_from_key("validation.invalidJson")
 
     try:
         payload = FinalizeSessionRequest.model_validate(body)
     except ValidationError as err:
-        return api_error(
-            "اطلاعات نهایی‌سازی معتبر نیست.",
-            400,
+        return api_error_from_key(
+            "resume.validationFailed",
             data={"errors": _format_validation_error(err)},
-            code="VALIDATION_ERROR",
         )
 
     try:
@@ -228,13 +178,13 @@ def finalize_resume_builder_session(session_id: str):
         )
         return api_ok(
             data=result,
-            message="رزومه با موفقیت در «رزومه‌های من» ذخیره شد.",
+            message="Resume saved",
             http_status=200,
         )
     except SessionNotFoundError:
-        return api_error("نشست رزومه‌ساز یافت نشد یا منقضی شده است.", 404, code="SESSION_NOT_FOUND")
-    except ValueError as err:
-        return api_error(str(err), 400, code="VALIDATION_ERROR")
+        return api_error_from_key("resume.sessionNotFound")
+    except ValueError:
+        return api_error_from_key("resume.validationFailed")
 
 
 @resume_builder_bp.route("/resume-builder/sessions/<string:session_id>/export/json", methods=["GET"])
@@ -250,7 +200,7 @@ def export_resume_builder_json(session_id: str):
         resp.headers["Cache-Control"] = "no-store, max-age=0"
         return resp, status_code
     except SessionNotFoundError:
-        return api_error("نشست رزومه‌ساز یافت نشد یا منقضی شده است.", 404, code="SESSION_NOT_FOUND")
+        return api_error_from_key("resume.sessionNotFound")
 
 
 @resume_builder_bp.route("/resume-builder/sessions/<string:session_id>/export/pdf", methods=["GET"])
@@ -275,13 +225,14 @@ def export_resume_builder_pdf(session_id: str):
             },
         )
     except SessionNotFoundError:
-        return api_error("نشست رزومه‌ساز یافت نشد یا منقضی شده است.", 404, code="SESSION_NOT_FOUND")
-    except RuntimeError as err:
+        return api_error_from_key("resume.sessionNotFound")
+    except RuntimeError:
         current_app.logger.exception("PDF rendering failed for session %s", session_id)
-        return api_error(str(err), 500, code="PDF_RENDER_ERROR")
+        return api_error_from_key("resume.exportRenderFailed")
 
 
 @resume_builder_bp.route("/resume-builder/sessions/<string:session_id>/export/docx", methods=["GET"])
+@swag_from(doc("resume_builder", "export_docx.yml"))
 @jwt_required()
 def export_resume_builder_docx(session_id: str):
     user_id = current_user_id()
@@ -302,10 +253,10 @@ def export_resume_builder_docx(session_id: str):
             },
         )
     except SessionNotFoundError:
-        return api_error("نشست رزومه‌ساز یافت نشد یا منقضی شده است.", 404, code="SESSION_NOT_FOUND")
-    except RuntimeError as err:
+        return api_error_from_key("resume.sessionNotFound")
+    except RuntimeError:
         current_app.logger.exception("DOCX rendering failed for session %s", session_id)
-        return api_error(str(err), 500, code="PDF_RENDER_ERROR")
+        return api_error_from_key("resume.exportRenderFailed")
 
 
 @resume_builder_bp.route("/resume-builder/sessions/<string:session_id>", methods=["DELETE"])
@@ -317,8 +268,8 @@ def delete_resume_builder_session(session_id: str):
         delete_session(session_id=session_id, user_id=user_id)
         return api_ok(
             data={"session_id": session_id},
-            message="نشست رزومه‌ساز حذف شد.",
+            message="Resume builder session deleted",
             http_status=200,
         )
     except SessionNotFoundError:
-        return api_error("نشست رزومه‌ساز یافت نشد یا منقضی شده است.", 404, code="SESSION_NOT_FOUND")
+        return api_error_from_key("resume.sessionNotFound")

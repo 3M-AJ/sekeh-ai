@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 import { useChatComposer } from "./useChatComposer";
 import { useChatDraftControls } from "./useChatDraftControls";
 import { useChatMessages } from "./useChatMessages";
+import { useChatResumeBuilder } from "./useChatResumeBuilder";
 import { useChatScroll } from "./useChatScroll";
 
 export function useChatPage() {
@@ -30,12 +31,17 @@ export function useChatPage() {
 		shouldAutoScrollRef,
 	});
 	const draftControls = useChatDraftControls({ messages, composer });
+	const resumeBuilderControls = useChatResumeBuilder({
+		chatId: messages.chat?.chat_id,
+		refetchMessages: messages.refetchMessages,
+	});
 
 	return {
 		...messages,
 		...composer,
 		...scroll,
 		...draftControls,
+		...resumeBuilderControls,
 		textareaRef,
 		handleResumeSelect: composer.handleResumeSelect,
 		abort: messages.abort,

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
 	ChevronDown,
 	ChevronUp,
@@ -170,7 +171,7 @@ function AccordionSection({
 			<button
 				type="button"
 				onClick={onToggle}
-				className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-right transition-colors hover:bg-surface/40">
+				className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-start transition-colors hover:bg-surface/40">
 				<div className="flex items-center gap-2">
 					<span className="text-xs font-semibold text-primary-text">
 						{title}
@@ -199,14 +200,17 @@ export default function ResumeBuilderFormEditor({
 	isSaving,
 	onSave,
 }: ResumeBuilderFormEditorProps) {
+	const { t } = useTranslation("common");
+	const [syncedData, setSyncedData] = useState<ResumeSchema>(data);
 	const [draft, setDraft] = useState<ResumeSchema>(data);
 	const [isDirty, setIsDirty] = useState(false);
 	const [openSection, setOpenSection] = useState<string>("personal");
 
-	useEffect(() => {
+	if (data !== syncedData) {
+		setSyncedData(data);
 		setDraft(data);
 		setIsDirty(false);
-	}, [data]);
+	}
 
 	const toggle = (key: string) =>
 		setOpenSection((prev) => (prev === key ? "" : key));
@@ -236,16 +240,18 @@ export default function ResumeBuilderFormEditor({
 		<form onSubmit={handleSubmit} className="flex flex-col gap-2.5" dir="rtl">
 			{/* 1. Personal & Contact Info */}
 			<AccordionSection
-				title="اطلاعات فردی و تماس"
+				title={t("resumeBuilder.form.sections.personal")}
 				isOpen={openSection === "personal"}
 				onToggle={() => toggle("personal")}>
 				<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 					<div className="sm:col-span-2">
-						<label className={LABEL_CLASS}>نام و نام خانوادگی</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.fullName")}
+						</label>
 						<input
 							type="text"
 							className={INPUT_CLASS}
-							placeholder="مثلاً: علی رضایی"
+							placeholder={t("resumeBuilder.form.fullNamePlaceholder")}
 							value={draft.personal_info.full_name ?? ""}
 							onChange={(e) =>
 								updateDraft((prev) => ({
@@ -259,7 +265,9 @@ export default function ResumeBuilderFormEditor({
 						/>
 					</div>
 					<div>
-						<label className={LABEL_CLASS}>ایمیل</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.email")}
+						</label>
 						<input
 							type="email"
 							dir="ltr"
@@ -278,7 +286,9 @@ export default function ResumeBuilderFormEditor({
 						/>
 					</div>
 					<div>
-						<label className={LABEL_CLASS}>شماره تماس</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.phone")}
+						</label>
 						<input
 							type="text"
 							dir="ltr"
@@ -297,11 +307,13 @@ export default function ResumeBuilderFormEditor({
 						/>
 					</div>
 					<div>
-						<label className={LABEL_CLASS}>شهر</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.city")}
+						</label>
 						<input
 							type="text"
 							className={INPUT_CLASS}
-							placeholder="مثلاً: تهران"
+							placeholder={t("resumeBuilder.form.cityPlaceholder")}
 							value={draft.contact_info.city ?? ""}
 							onChange={(e) =>
 								updateDraft((prev) => ({
@@ -315,11 +327,13 @@ export default function ResumeBuilderFormEditor({
 						/>
 					</div>
 					<div>
-						<label className={LABEL_CLASS}>کشور</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.country")}
+						</label>
 						<input
 							type="text"
 							className={INPUT_CLASS}
-							placeholder="مثلاً: ایران"
+							placeholder={t("resumeBuilder.form.countryPlaceholder")}
 							value={draft.contact_info.country ?? ""}
 							onChange={(e) =>
 								updateDraft((prev) => ({
@@ -333,7 +347,9 @@ export default function ResumeBuilderFormEditor({
 						/>
 					</div>
 					<div>
-						<label className={LABEL_CLASS}>لینکدین</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.linkedin")}
+						</label>
 						<input
 							type="text"
 							dir="ltr"
@@ -352,7 +368,9 @@ export default function ResumeBuilderFormEditor({
 						/>
 					</div>
 					<div>
-						<label className={LABEL_CLASS}>گیت‌هاب</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.github")}
+						</label>
 						<input
 							type="text"
 							dir="ltr"
@@ -371,7 +389,9 @@ export default function ResumeBuilderFormEditor({
 						/>
 					</div>
 					<div className="sm:col-span-2">
-						<label className={LABEL_CLASS}>وب‌سایت شخصی</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.website")}
+						</label>
 						<input
 							type="text"
 							dir="ltr"
@@ -394,16 +414,18 @@ export default function ResumeBuilderFormEditor({
 
 			{/* 2. Summary & Objective */}
 			<AccordionSection
-				title="خلاصه حرفه‌ای و هدف شغلی"
+				title={t("resumeBuilder.form.sections.summary")}
 				isOpen={openSection === "summary"}
 				onToggle={() => toggle("summary")}>
 				<div className="flex flex-col gap-2.5">
 					<div>
-						<label className={LABEL_CLASS}>خلاصه حرفه‌ای (درباره من)</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.professionalSummary")}
+						</label>
 						<textarea
 							rows={3}
 							className={INPUT_CLASS}
-							placeholder="خلاصه‌ای کوتاه از تخصص و تجربه‌های شما..."
+							placeholder={t("resumeBuilder.form.professionalSummaryPlaceholder")}
 							value={draft.professional_summary ?? ""}
 							onChange={(e) =>
 								updateDraft((prev) => ({
@@ -414,11 +436,13 @@ export default function ResumeBuilderFormEditor({
 						/>
 					</div>
 					<div>
-						<label className={LABEL_CLASS}>هدف شغلی</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.careerObjective")}
+						</label>
 						<input
 							type="text"
 							className={INPUT_CLASS}
-							placeholder="مثلاً: توسعه‌دهنده بک‌اند پایتون"
+							placeholder={t("resumeBuilder.form.careerObjectivePlaceholder")}
 							value={draft.career_objective ?? ""}
 							onChange={(e) =>
 								updateDraft((prev) => ({
@@ -430,12 +454,12 @@ export default function ResumeBuilderFormEditor({
 					</div>
 					<div>
 						<label className={LABEL_CLASS}>
-							نقاط قوت کلیدی (با ویرگول جدا کنید)
+							{t("resumeBuilder.form.keyStrengths")}
 						</label>
 						<input
 							type="text"
 							className={INPUT_CLASS}
-							placeholder="حل مسئله، کار تیمی، مدیریت زمان"
+							placeholder={t("resumeBuilder.form.keyStrengthsPlaceholder")}
 							value={toCommaList(draft.key_strengths)}
 							onChange={(e) =>
 								updateDraft((prev) => ({
@@ -450,7 +474,7 @@ export default function ResumeBuilderFormEditor({
 
 			{/* 3. Work Experiences & Internships */}
 			<AccordionSection
-				title="سوابق کاری و کارآموزی"
+				title={t("resumeBuilder.form.sections.work")}
 				badge={String(
 					draft.work_experiences.length + draft.internships.length,
 				)}
@@ -463,7 +487,7 @@ export default function ResumeBuilderFormEditor({
 							className="flex flex-col gap-2 rounded-lg border border-border bg-surface/25 p-2.5">
 							<div className="flex items-center justify-between">
 								<span className="text-[11px] font-semibold text-accent">
-									سابقه کاری #{idx + 1}
+									{t("resumeBuilder.form.workItemTitle", { index: idx + 1 })}
 								</span>
 								<button
 									type="button"
@@ -483,7 +507,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="عنوان شغلی"
+									placeholder={t("resumeBuilder.form.jobTitlePlaceholder")}
 									value={job.job_title ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -499,7 +523,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="نام شرکت"
+									placeholder={t("resumeBuilder.form.companyNamePlaceholder")}
 									value={job.company_name ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -516,7 +540,7 @@ export default function ResumeBuilderFormEditor({
 							<input
 								type="text"
 								className={INPUT_CLASS}
-								placeholder="مدت یا بازه زمانی (مثلاً: ۱۴۰۱ تا اکنون / ۲ سال)"
+								placeholder={t("resumeBuilder.form.durationPlaceholder")}
 								value={job.duration ?? ""}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -532,7 +556,7 @@ export default function ResumeBuilderFormEditor({
 							<textarea
 								rows={2}
 								className={INPUT_CLASS}
-								placeholder="مسئولیت‌ها (هر مورد در یک خط)"
+								placeholder={t("resumeBuilder.form.responsibilitiesPlaceholder")}
 								value={toLines(job.key_responsibilities)}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -548,7 +572,7 @@ export default function ResumeBuilderFormEditor({
 							<textarea
 								rows={2}
 								className={INPUT_CLASS}
-								placeholder="دستاوردها (هر مورد در یک خط)"
+								placeholder={t("resumeBuilder.form.achievementsPlaceholder")}
 								value={toLines(job.achievements)}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -579,7 +603,7 @@ export default function ResumeBuilderFormEditor({
 								}))
 							}>
 							<Plus className="size-3.5" />
-							<span>افزودن سابقه کاری</span>
+							<span>{t("resumeBuilder.form.addWork")}</span>
 						</Button>
 						<Button
 							type="button"
@@ -592,7 +616,7 @@ export default function ResumeBuilderFormEditor({
 								}))
 							}>
 							<Plus className="size-3.5" />
-							<span>افزودن کارآموزی</span>
+							<span>{t("resumeBuilder.form.addInternship")}</span>
 						</Button>
 					</div>
 
@@ -602,7 +626,9 @@ export default function ResumeBuilderFormEditor({
 							className="flex flex-col gap-2 rounded-lg border border-border bg-surface/25 p-2.5">
 							<div className="flex items-center justify-between">
 								<span className="text-[11px] font-semibold text-informational">
-									کارآموزی #{idx + 1}
+									{t("resumeBuilder.form.internshipItemTitle", {
+										index: idx + 1,
+									})}
 								</span>
 								<button
 									type="button"
@@ -620,7 +646,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="نقش"
+									placeholder={t("resumeBuilder.form.rolePlaceholder")}
 									value={intern.role ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -636,7 +662,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="شرکت"
+									placeholder={t("resumeBuilder.form.companyPlaceholder")}
 									value={intern.company_name ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -652,7 +678,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="مدت"
+									placeholder={t("resumeBuilder.form.shortDurationPlaceholder")}
 									value={intern.duration ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -673,7 +699,7 @@ export default function ResumeBuilderFormEditor({
 
 			{/* 4. Education */}
 			<AccordionSection
-				title="تحصیلات"
+				title={t("resumeBuilder.form.sections.education")}
 				badge={String(draft.educations.length)}
 				isOpen={openSection === "education"}
 				onToggle={() => toggle("education")}>
@@ -684,7 +710,9 @@ export default function ResumeBuilderFormEditor({
 							className="flex flex-col gap-2 rounded-lg border border-border bg-surface/25 p-2.5">
 							<div className="flex items-center justify-between">
 								<span className="text-[11px] font-semibold text-accent">
-									تحصیلات #{idx + 1}
+									{t("resumeBuilder.form.educationItemTitle", {
+										index: idx + 1,
+									})}
 								</span>
 								<button
 									type="button"
@@ -702,7 +730,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="مقطع (مثلاً: کارشناسی)"
+									placeholder={t("resumeBuilder.form.degreePlaceholder")}
 									value={edu.degree ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -718,7 +746,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="رشته تحصیلی"
+									placeholder={t("resumeBuilder.form.fieldOfStudyPlaceholder")}
 									value={edu.field_of_study ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -735,7 +763,7 @@ export default function ResumeBuilderFormEditor({
 							<input
 								type="text"
 								className={INPUT_CLASS}
-								placeholder="نام دانشگاه یا مؤسسه"
+								placeholder={t("resumeBuilder.form.institutionPlaceholder")}
 								value={edu.institution_name ?? ""}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -751,7 +779,7 @@ export default function ResumeBuilderFormEditor({
 							<input
 								type="text"
 								className={INPUT_CLASS}
-								placeholder="دروس یا دوره‌های مرتبط (با ویرگول جدا کنید)"
+								placeholder={t("resumeBuilder.form.relevantCoursesPlaceholder")}
 								value={toCommaList(edu.relevant_courses)}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -767,7 +795,9 @@ export default function ResumeBuilderFormEditor({
 							<input
 								type="text"
 								className={INPUT_CLASS}
-								placeholder="پروژه‌های دانشگاهی یا دستاوردها (با ویرگول جدا کنید)"
+								placeholder={t(
+									"resumeBuilder.form.academicProjectsPlaceholder",
+								)}
 								value={toCommaList(edu.academic_projects)}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -794,21 +824,21 @@ export default function ResumeBuilderFormEditor({
 							}))
 						}>
 						<Plus className="size-3.5" />
-						<span>افزودن مدرک تحصیلی</span>
+						<span>{t("resumeBuilder.form.addEducation")}</span>
 					</Button>
 				</div>
 			</AccordionSection>
 
 			{/* 5. Skills, Tools & Languages */}
 			<AccordionSection
-				title="مهارت‌ها، ابزارها و زبان‌ها"
+				title={t("resumeBuilder.form.sections.skills")}
 				badge={String(draft.skills.length)}
 				isOpen={openSection === "skills"}
 				onToggle={() => toggle("skills")}>
 				<div className="flex flex-col gap-3">
 					<div className="flex flex-col gap-2">
 						<span className="text-[11px] font-semibold text-primary-text">
-							مهارت‌های فنی
+							{t("resumeBuilder.form.technicalSkills")}
 						</span>
 						{draft.skills.map((skill, idx) => (
 							<div
@@ -817,7 +847,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="نام مهارت (مثلاً: Python)"
+									placeholder={t("resumeBuilder.form.skillNamePlaceholder")}
 									value={skill.name}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -830,7 +860,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="سطح (مقدماتی/متوسط/پیشرفته)"
+									placeholder={t("resumeBuilder.form.skillLevelPlaceholder")}
 									value={skill.level ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -868,18 +898,18 @@ export default function ResumeBuilderFormEditor({
 								}))
 							}>
 							<Plus className="size-3.5" />
-							<span>افزودن مهارت</span>
+							<span>{t("resumeBuilder.form.addSkill")}</span>
 						</Button>
 					</div>
 
 					<div>
 						<label className={LABEL_CLASS}>
-							ابزارها و پلتفرم‌ها (با ویرگول جدا کنید)
+							{t("resumeBuilder.form.toolsPlatforms")}
 						</label>
 						<input
 							type="text"
 							className={INPUT_CLASS}
-							placeholder="Git، Docker، PostgreSQL، Linux"
+							placeholder={t("resumeBuilder.form.toolsPlatformsPlaceholder")}
 							value={toCommaList(draft.tools_platforms)}
 							onChange={(e) =>
 								updateDraft((prev) => ({
@@ -892,7 +922,7 @@ export default function ResumeBuilderFormEditor({
 
 					<div className="flex flex-col gap-2">
 						<span className="text-[11px] font-semibold text-primary-text">
-							زبان‌ها
+							{t("resumeBuilder.form.languages")}
 						</span>
 						{draft.languages.map((lang, idx) => (
 							<div
@@ -901,7 +931,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="زبان (مثلاً: انگلیسی)"
+									placeholder={t("resumeBuilder.form.languageNamePlaceholder")}
 									value={lang.name}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -914,7 +944,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="سطح (مثلاً: پیشرفته / B2)"
+									placeholder={t("resumeBuilder.form.languageLevelPlaceholder")}
 									value={lang.level ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -952,7 +982,7 @@ export default function ResumeBuilderFormEditor({
 								}))
 							}>
 							<Plus className="size-3.5" />
-							<span>افزودن زبان</span>
+							<span>{t("resumeBuilder.form.addLanguage")}</span>
 						</Button>
 					</div>
 				</div>
@@ -960,7 +990,7 @@ export default function ResumeBuilderFormEditor({
 
 			{/* 6. Projects, Certificates & Interests */}
 			<AccordionSection
-				title="پروژه‌ها، گواهینامه‌ها و علایق"
+				title={t("resumeBuilder.form.sections.projects")}
 				badge={String(draft.projects.length + draft.certificates.length)}
 				isOpen={openSection === "projects"}
 				onToggle={() => toggle("projects")}>
@@ -971,7 +1001,7 @@ export default function ResumeBuilderFormEditor({
 							className="flex flex-col gap-2 rounded-lg border border-border bg-surface/25 p-2.5">
 							<div className="flex items-center justify-between">
 								<span className="text-[11px] font-semibold text-accent">
-									پروژه #{idx + 1}
+									{t("resumeBuilder.form.projectItemTitle", { index: idx + 1 })}
 								</span>
 								<button
 									type="button"
@@ -989,7 +1019,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="عنوان پروژه"
+									placeholder={t("resumeBuilder.form.projectNamePlaceholder")}
 									value={proj.name}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -1002,7 +1032,7 @@ export default function ResumeBuilderFormEditor({
 								<input
 									type="text"
 									className={INPUT_CLASS}
-									placeholder="نقش شما"
+									placeholder={t("resumeBuilder.form.projectRolePlaceholder")}
 									value={proj.role ?? ""}
 									onChange={(e) =>
 										updateDraft((prev) => {
@@ -1019,7 +1049,9 @@ export default function ResumeBuilderFormEditor({
 							<textarea
 								rows={2}
 								className={INPUT_CLASS}
-								placeholder="توضیح پروژه و مسئله حل‌شده"
+								placeholder={t(
+									"resumeBuilder.form.projectDescriptionPlaceholder",
+								)}
 								value={proj.description ?? ""}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -1035,7 +1067,7 @@ export default function ResumeBuilderFormEditor({
 							<input
 								type="text"
 								className={INPUT_CLASS}
-								placeholder="فناوری‌ها (با ویرگول جدا کنید)"
+								placeholder={t("resumeBuilder.form.techStackPlaceholder")}
 								value={toCommaList(proj.tech_stack)}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -1052,7 +1084,7 @@ export default function ResumeBuilderFormEditor({
 								type="text"
 								dir="ltr"
 								className={INPUT_CLASS}
-								placeholder="لینک GitHub یا دمو (https://...)"
+								placeholder={t("resumeBuilder.form.projectUrlPlaceholder")}
 								value={proj.url ?? ""}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -1077,7 +1109,7 @@ export default function ResumeBuilderFormEditor({
 								}))
 							}>
 							<Plus className="size-3.5" />
-							<span>افزودن پروژه</span>
+							<span>{t("resumeBuilder.form.addProject")}</span>
 						</Button>
 						<Button
 							type="button"
@@ -1093,7 +1125,7 @@ export default function ResumeBuilderFormEditor({
 								}))
 							}>
 							<Plus className="size-3.5" />
-							<span>افزودن گواهینامه</span>
+							<span>{t("resumeBuilder.form.addCertificate")}</span>
 						</Button>
 					</div>
 
@@ -1104,7 +1136,7 @@ export default function ResumeBuilderFormEditor({
 							<input
 								type="text"
 								className={INPUT_CLASS}
-								placeholder="عنوان گواهینامه"
+								placeholder={t("resumeBuilder.form.certificateNamePlaceholder")}
 								value={cert.name}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -1117,7 +1149,9 @@ export default function ResumeBuilderFormEditor({
 							<input
 								type="text"
 								className={INPUT_CLASS}
-								placeholder="صادرکننده"
+								placeholder={t(
+									"resumeBuilder.form.certificateIssuerPlaceholder",
+								)}
 								value={cert.issuer ?? ""}
 								onChange={(e) =>
 									updateDraft((prev) => {
@@ -1145,11 +1179,13 @@ export default function ResumeBuilderFormEditor({
 					))}
 
 					<div>
-						<label className={LABEL_CLASS}>علایق (با ویرگول جدا کنید)</label>
+						<label className={LABEL_CLASS}>
+							{t("resumeBuilder.form.interests")}
+						</label>
 						<input
 							type="text"
 							className={INPUT_CLASS}
-							placeholder="هوش مصنوعی، نرم‌افزار متن‌باز"
+							placeholder={t("resumeBuilder.form.interestsPlaceholder")}
 							value={toCommaList(draft.interests)}
 							onChange={(e) =>
 								updateDraft((prev) => ({
@@ -1170,12 +1206,12 @@ export default function ResumeBuilderFormEditor({
 				{isSaving ? (
 					<>
 						<LoaderCircle className="size-4 animate-spin" />
-						<span>در حال ذخیره و محاسبه درصد...</span>
+						<span>{t("resumeBuilder.form.savingAndRecalculating")}</span>
 					</>
 				) : (
 					<>
 						<Save className="size-4" />
-						<span>ذخیره تغییرات و محاسبه مجدد درصد</span>
+						<span>{t("resumeBuilder.form.saveAndRecalculate")}</span>
 					</>
 				)}
 			</Button>

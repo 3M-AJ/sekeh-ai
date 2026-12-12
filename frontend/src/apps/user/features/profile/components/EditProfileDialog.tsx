@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PenBoxIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -42,9 +42,10 @@ export default function EditProfileDialog({
 	const { profile } = useProfile();
 	const { closeDialog } = useDialogContext();
 
+	const [syncedProfile, setSyncedProfile] = useState(profile);
 	const [form, setForm] = useState<UserForm>({
-		phone_number: "",
-		username: "",
+		phone_number: profile?.phone_number ?? "",
+		username: profile?.username ?? "",
 	});
 	const [phoneInput, setPhoneInput] = useState(
 		profile?.phone_number ? String(profile.phone_number) : "",
@@ -58,17 +59,16 @@ export default function EditProfileDialog({
 		},
 	});
 
-	useEffect(() => {
-		if (profile) {
-			setForm({
-				phone_number: profile.phone_number ?? "",
-				username: profile.username ?? "",
-			});
-			setPhoneInput(
-				profile.phone_number ? String(profile.phone_number) : "",
-			);
-		}
-	}, [profile]);
+	if (profile && profile !== syncedProfile) {
+		setSyncedProfile(profile);
+		setForm({
+			phone_number: profile.phone_number ?? "",
+			username: profile.username ?? "",
+		});
+		setPhoneInput(
+			profile.phone_number ? String(profile.phone_number) : "",
+		);
+	}
 
 	const handleChange = <K extends keyof UserForm>(
 		key: K,

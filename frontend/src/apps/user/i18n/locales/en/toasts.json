@@ -33,8 +33,12 @@
 	"resumeBuilder": {
 		"success": {
 			"imported": "Resume content imported successfully.",
-			"finalized": "Resume saved to My Resumes successfully."
+			"finalized": "Resume saved to My Resumes successfully.",
+			"formSaved": "Resume changes saved and coverage score updated."
 		},
-		"error": {}
+		"error": {
+			"formSaveFailed": "Failed to save resume form changes. Please check your inputs.",
+			"exportFailed": "Failed to download the resume file."
+		}
 	}
 }
