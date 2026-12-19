@@ -3,6 +3,7 @@ import type {
 	AdminJob,
 	AdminJobDetail,
 	AdminJobsReturn,
+	CreateJobPayload,
 	JobsQuery,
 	UpdateJobPayload,
 } from "@/apps/admin/features/jobs/types";
@@ -13,6 +14,9 @@ export const jobsAPI = {
 
 	job: (job_id: number) =>
 		api.get<ApiResponse<AdminJobDetail>>(`/admin/jobs/${job_id}`),
+
+	createJob: (payload: CreateJobPayload) =>
+		api.post<ApiResponse<AdminJob>>("/admin/jobs", payload),
 
 	updateJob: ({
 		job_id,

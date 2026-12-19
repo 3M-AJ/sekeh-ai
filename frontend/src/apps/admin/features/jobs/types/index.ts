@@ -21,6 +21,17 @@ export interface AdminJobDetail extends AdminJob {
 	raw_text: string;
 }
 
+export interface CreateJobPayload {
+	job_url: string;
+	job_title: string;
+	company_name: string;
+	location?: string;
+	paycheck?: string;
+	source_site?: string;
+	requirements?: string[];
+	raw_text: string;
+}
+
 export interface UpdateJobPayload {
 	job_title?: string;
 	company_name?: string;
@@ -35,6 +46,7 @@ export interface JobsQuery {
 	q?: string;
 	source_site?: string;
 	location?: string;
+	has_embedding?: string;
 	page?: number;
 	per_page?: number;
 }

@@ -1,0 +1,10 @@
+Get billing overview by admin
+---
+tags:
+  - Admin
+summary: Get wallet & coin billing summary (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Billing overview retrieved

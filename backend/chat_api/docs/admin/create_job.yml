@@ -1,0 +1,14 @@
+Create job by admin
+---
+tags:
+  - Admin
+summary: Add a new job posting to the catalog (admin only)
+security:
+  - BearerAuth: []
+responses:
+  201:
+    description: Job created
+  400:
+    description: Validation error
+  409:
+    description: Duplicate job URL

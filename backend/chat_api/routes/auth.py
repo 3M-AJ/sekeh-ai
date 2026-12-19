@@ -23,6 +23,7 @@ from ..service.phone_otp_auth import (
     request_phone_otp,
     verify_phone_otp,
 )
+from ..service.audit_log import record_audit_log
 
 from flasgger import swag_from
 from chat_api.service.docs_path import doc
@@ -109,6 +110,17 @@ def google_auth():
     access_token = create_access_token(identity=str(user.user_id))
     refresh_token = create_refresh_token(identity=str(user.user_id))
 
+    record_audit_log(
+        action="auth.google_login",
+        category="auth",
+        level="info",
+        actor=user,
+        target_type="user",
+        target_id=user.user_id,
+        message=f"Google login ({'new user' if is_new_user else 'existing user'})",
+        details={"is_new_user": is_new_user, "role": user.role},
+    )
+
     return api_ok(
         data={
             "user": user.to_dict(),
@@ -134,7 +146,23 @@ def otp_request():
     try:
         result = request_phone_otp(phone_number, config=current_app.config)
     except PhoneOtpAuthError as err:
+        record_audit_log(
+            action="auth.otp_request_failed",
+            category="auth",
+            level="warning",
+            error_key=err.error_key,
+            message=f"OTP request rejected: {err.error_key}",
+            details={"phone_number": phone_number},
+        )
         return api_error_from_key(err.error_key, params=err.params, data=err.data)
+
+    record_audit_log(
+        action="auth.otp_requested",
+        category="auth",
+        level="info",
+        message="OTP requested",
+        details={"phone_number": result.get("phone_number")},
+    )
 
     return api_ok(
         data=result,
@@ -160,10 +188,29 @@ def otp_verify():
             config=current_app.config,
         )
     except PhoneOtpAuthError as err:
+        record_audit_log(
+            action="auth.otp_verify_failed",
+            category="auth",
+            level="warning",
+            error_key=err.error_key,
+            message=f"OTP verification failed: {err.error_key}",
+            details={"phone_number": phone_number},
+        )
         return api_error_from_key(err.error_key, params=err.params, data=err.data)
 
     access_token = create_access_token(identity=str(user.user_id))
     refresh_token = create_refresh_token(identity=str(user.user_id))
+
+    record_audit_log(
+        action="auth.otp_login",
+        category="auth",
+        level="info",
+        actor=user,
+        target_type="user",
+        target_id=user.user_id,
+        message=f"Phone OTP login ({'new user' if is_new_user else 'existing user'})",
+        details={"is_new_user": is_new_user, "role": user.role},
+    )
 
     return api_ok(
         data={
@@ -206,5 +253,14 @@ def logout():
 
     db.session.add(TokenBlocklist(jti=jti, token_type=token_type, user_id=user_id))
     db.session.commit()
+
+    record_audit_log(
+        action="auth.logout",
+        category="auth",
+        level="info",
+        target_type="user",
+        target_id=user_id,
+        message="User logged out",
+    )
 
     return api_ok(data=None, message="logged out", http_status=200)

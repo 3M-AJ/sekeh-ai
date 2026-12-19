@@ -1,0 +1,36 @@
+Create a support ticket
+---
+tags:
+  - Support
+summary: Submit a new support ticket from Contact Us
+security:
+  - BearerAuth: []
+parameters:
+  - in: body
+    name: body
+    required: true
+    schema:
+      type: object
+      required:
+        - subject
+        - message
+      properties:
+        subject:
+          type: string
+        message:
+          type: string
+        category:
+          type: string
+        priority:
+          type: string
+        contact_email:
+          type: string
+        contact_phone:
+          type: string
+responses:
+  201:
+    description: Support ticket created
+  400:
+    description: Validation error
+  401:
+    description: Missing/invalid token

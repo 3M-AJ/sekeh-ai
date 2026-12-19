@@ -1,0 +1,10 @@
+List workflow operations by admin
+---
+tags:
+  - Admin
+summary: List workflow operations across the system (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Operations retrieved

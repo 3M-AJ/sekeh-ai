@@ -115,6 +115,14 @@ class User(db.Model):
         passive_deletes=True,
     )
 
+    support_tickets = db.relationship(
+        "SupportTicket",
+        foreign_keys="SupportTicket.user_id",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
     def to_dict(self):
         return {
             "user_id": self.user_id,

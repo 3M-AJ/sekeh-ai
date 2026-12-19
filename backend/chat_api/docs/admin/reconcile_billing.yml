@@ -1,0 +1,10 @@
+Reconcile expired coin reservations
+---
+tags:
+  - Admin
+summary: Release expired coin reservations back to user wallets (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Reconciliation completed

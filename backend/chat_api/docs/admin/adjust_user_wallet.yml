@@ -1,0 +1,19 @@
+Adjust user wallet coins by admin
+---
+tags:
+  - Admin
+summary: Credit or debit coins on a user's wallet (admin only)
+security:
+  - BearerAuth: []
+parameters:
+  - in: path
+    name: target_user_id
+    type: integer
+    required: true
+responses:
+  200:
+    description: Wallet adjusted
+  400:
+    description: Invalid amount or insufficient balance
+  404:
+    description: User not found

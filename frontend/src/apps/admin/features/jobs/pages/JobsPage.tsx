@@ -2,24 +2,30 @@ import { Briefcase } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 // Components
+import CreateJobDialog from "@/apps/admin/features/jobs/components/CreateJobDialog";
 import EditJobDialog from "@/apps/admin/features/jobs/components/EditJobDialog";
 import DeleteJobDialog from "@/apps/admin/features/jobs/components/DeleteJobDialog";
 import PageTitle from "@/shared/components/layout/PageTitle";
 import Section from "@/shared/components/layout/Section";
 import AdminTable from "@/shared/components/layout/AdminTable";
 import Pagination from "@/shared/components/ui/Pagination";
-import Input from "@/shared/components/ui/Input";
+import Input, { fieldClassName } from "@/shared/components/ui/Input";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 
 // Hooks
 import { useJobsPage } from "@/apps/admin/features/jobs/hooks/useJobsPage";
+import { cn } from "@/shared/lib/cn";
 
 export default function AdminJobsPage() {
 	const { t } = useTranslation("common");
 	const {
 		search,
+		sourceSite,
+		embeddingFilter,
 		setPage,
 		handleSearchChange,
+		handleSourceSiteChange,
+		handleEmbeddingChange,
 		handleDeleted,
 		data,
 		jobs,
@@ -37,13 +43,32 @@ export default function AdminJobsPage() {
 				/>
 			}
 			header={
-				<Input
-					value={search}
-					onChange={(e) => handleSearchChange(e.target.value)}
-					placeholder={t("admin.jobsSearchPlaceholder")}
-					className="w-72 max-md:w-full"
-					aria-label={t("admin.jobsSearchPlaceholder")}
-				/>
+				<>
+					<Input
+						value={search}
+						onChange={(e) => handleSearchChange(e.target.value)}
+						placeholder={t("admin.jobsSearchPlaceholder")}
+						className="w-56 max-md:w-full"
+						aria-label={t("admin.jobsSearchPlaceholder")}
+					/>
+					<Input
+						value={sourceSite}
+						onChange={(e) => handleSourceSiteChange(e.target.value)}
+						placeholder={t("admin.columnSource")}
+						className="w-36 max-md:w-full"
+						aria-label={t("admin.columnSource")}
+					/>
+					<select
+						value={embeddingFilter}
+						onChange={(e) => handleEmbeddingChange(e.target.value)}
+						aria-label={t("admin.columnEmbedding")}
+						className={cn(fieldClassName, "w-36 border-border max-md:w-full")}>
+						<option value="">{t("admin.allEmbeddings")}</option>
+						<option value="true">{t("admin.hasEmbeddingYes")}</option>
+						<option value="false">{t("admin.hasEmbeddingNo")}</option>
+					</select>
+					<CreateJobDialog />
+				</>
 			}>
 			<AdminTable
 				isPending={isPending}

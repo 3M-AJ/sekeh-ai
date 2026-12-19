@@ -1,0 +1,19 @@
+Update user by admin
+---
+tags:
+  - Admin
+summary: Update user profile fields (admin only)
+security:
+  - BearerAuth: []
+parameters:
+  - in: path
+    name: target_user_id
+    type: integer
+    required: true
+responses:
+  200:
+    description: User updated
+  400:
+    description: Validation error
+  404:
+    description: User not found

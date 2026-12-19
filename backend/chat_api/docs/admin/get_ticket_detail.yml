@@ -1,0 +1,12 @@
+Get support ticket detail by admin
+---
+tags:
+  - Admin
+summary: Get full support ticket conversation and admin note (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Ticket retrieved
+  404:
+    description: Ticket not found

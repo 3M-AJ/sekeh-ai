@@ -1,0 +1,22 @@
+List current user's support tickets
+---
+tags:
+  - Support
+summary: List support tickets created by the authenticated user
+security:
+  - BearerAuth: []
+parameters:
+  - in: query
+    name: status
+    type: string
+  - in: query
+    name: page
+    type: integer
+  - in: query
+    name: per_page
+    type: integer
+responses:
+  200:
+    description: Tickets retrieved
+  401:
+    description: Missing/invalid token

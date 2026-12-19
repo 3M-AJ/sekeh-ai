@@ -1,0 +1,12 @@
+Get chat detail by admin
+---
+tags:
+  - Admin
+summary: Get chat messages, workflow context, and operations (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Chat detail retrieved
+  404:
+    description: Chat not found

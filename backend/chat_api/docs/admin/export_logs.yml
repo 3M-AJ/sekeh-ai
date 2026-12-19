@@ -1,0 +1,10 @@
+Export system logs by admin
+---
+tags:
+  - Admin
+summary: Export filtered system logs as CSV or JSON (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Log export file

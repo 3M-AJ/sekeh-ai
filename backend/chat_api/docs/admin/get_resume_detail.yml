@@ -1,0 +1,12 @@
+Get resume detail by admin
+---
+tags:
+  - Admin
+summary: Get full resume content and owner details (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Resume detail retrieved
+  404:
+    description: Resume not found

@@ -1,6 +1,21 @@
 {
 	"admin": {
-		"success": {},
-		"error": {}
+		"success": {
+			"userUpdated": "User profile updated successfully.",
+			"roleUpdated": "User role updated successfully.",
+			"walletAdjusted": "User wallet balance adjusted successfully.",
+			"jobCreated": "Job listing created successfully.",
+			"jobUpdated": "Job listing updated successfully.",
+			"ticketReplied": "Reply sent to the user.",
+			"ticketUpdated": "Ticket details updated successfully.",
+			"ticketDeleted": "Ticket deleted.",
+			"chatDeleted": "Chat deleted.",
+			"resumeDeleted": "Resume deleted.",
+			"reconciled": "Reconciled {{count}} expired reservation(s).",
+			"logsExported": "Logs exported successfully."
+		},
+		"error": {
+			"exportFailed": "Failed to export logs."
+		}
 	}
 }

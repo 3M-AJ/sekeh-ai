@@ -1,0 +1,10 @@
+List resumes by admin
+---
+tags:
+  - Admin
+summary: List all saved resumes (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Resumes retrieved

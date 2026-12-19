@@ -1,0 +1,12 @@
+Delete chat by admin
+---
+tags:
+  - Admin
+summary: Delete a chat (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Chat deleted
+  404:
+    description: Chat not found

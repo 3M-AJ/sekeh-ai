@@ -169,15 +169,72 @@
 		"empty": "To save job cards, do it from the chat page."
 	},
 	"contact": {
-		"title": "Contact & project info",
-		"subtitle": "This university project was carried out under the supervision of Dr. Jalali.",
+		"title": "Contact & Support",
+		"subtitle": "Submit a support ticket for questions, technical issues, or feedback.",
 		"emailsTitle": "Emails",
 		"emailsSubtitle": "Support and questions",
 		"githubTitle": "GitHub",
 		"githubSubtitle": "Project code and public repository",
 		"projectDetailsTitle": "Project details",
 		"projectDetailsSubtitle": "A university project from the undergraduate program",
-		"projectDetailsBody": "This project was designed and implemented as university coursework under the supervision of Dr. Jalali. The goal was to build a smart system that helps users with job discovery and resume building."
+		"projectDetailsBody": "This project was designed and implemented as university coursework under the supervision of Dr. Jalali. The goal was to build a smart system that helps users with job discovery and resume building.",
+		"support": {
+			"sectionTitle": "Online Support Tickets",
+			"sectionSubtitle": "Create a ticket and track replies from our support team directly here.",
+			"newTicketTitle": "Submit a new ticket",
+			"newTicketSubtitle": "Describe your issue, question, or request.",
+			"subjectLabel": "Subject",
+			"subjectPlaceholder": "e.g. Resume PDF download issue or coin inquiry",
+			"categoryLabel": "Category",
+			"priorityLabel": "Priority",
+			"phoneLabel": "Phone number",
+			"emailLabel": "Contact email (optional)",
+			"messageLabel": "Message",
+			"messagePlaceholder": "Describe your request or issue in detail...",
+			"submitButton": "Submit support ticket",
+			"submitting": "Submitting...",
+			"myTicketsTitle": "My tickets",
+			"myTicketsSubtitle": "Your ticket history and support replies",
+			"filterStatus": "Filter by status",
+			"allStatuses": "All statuses",
+			"empty": "You haven't submitted any support tickets yet.",
+			"viewThread": "Open thread",
+			"messagesCount": "{{count}} message(s)",
+			"supportTeamLabel": "Sekeh Support Team",
+			"youLabel": "You",
+			"roleAdmin": "Support",
+			"roleUser": "User",
+			"replyPlaceholder": "Write a follow-up reply...",
+			"sendReply": "Send reply",
+			"closeTicket": "Close ticket",
+			"closedNotice": "This ticket is closed. Create a new ticket for another request.",
+			"statuses": {
+				"open": "Open",
+				"in_progress": "In progress",
+				"answered": "Answered",
+				"closed": "Closed"
+			},
+			"priorities": {
+				"low": "Low",
+				"normal": "Normal",
+				"high": "High",
+				"urgent": "Urgent"
+			},
+			"categories": {
+				"general": "General",
+				"technical": "Technical",
+				"billing": "Billing & coins",
+				"account": "Account",
+				"bug": "Bug report",
+				"suggestion": "Suggestion"
+			},
+			"errors": {
+				"subjectRequired": "Ticket subject is required.",
+				"subjectMax": "Subject must be at most 200 characters.",
+				"messageRequired": "Ticket message is required.",
+				"messageMax": "Message must be at most 4000 characters."
+			}
+		}
 	},
 	"landing": {
 		"loading": "Please wait..."

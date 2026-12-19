@@ -1,0 +1,10 @@
+List chats by admin
+---
+tags:
+  - Admin
+summary: List all user chats with filters (admin only)
+security:
+  - BearerAuth: []
+responses:
+  200:
+    description: Chats retrieved
