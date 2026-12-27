@@ -1,13 +1,69 @@
 from flask import Blueprint, request
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import get_jwt_identity, jwt_required
+from flasgger import swag_from
 from sqlalchemy import or_
 
 from ..extensions import db
 from ..models.job import Job
+from ..service.docs_path import doc
+from ..service.job_explore import (
+    EXPLORE_SORT_MODES,
+    ExploreServiceError,
+    list_explore_jobs,
+)
 from ..utils.requirements_utils import normalize_requirements
 from ..utils.response_utils import api_ok, api_error_from_key
 
 jobs_bp = Blueprint("jobs", __name__)
+
+
+@jobs_bp.route("/jobs/explore", methods=["GET"])
+@swag_from(doc("jobs", "explore_jobs.yml"))
+@jwt_required()
+def explore_jobs():
+    """Paginated Explore feed of job cards sorted by newest or saved-resume embedding similarity."""
+    user_id = int(get_jwt_identity())
+    sort = (request.args.get("sort") or "newest").strip().lower()
+    if sort not in EXPLORE_SORT_MODES:
+        return api_error_from_key("validation.invalidSort")
+
+    q = (request.args.get("q") or "").strip()
+    source_site = (request.args.get("source_site") or "").strip()
+    location = (request.args.get("location") or "").strip()
+
+    try:
+        page = max(int(request.args.get("page", 1)), 1)
+        per_page = min(max(int(request.args.get("per_page", 12)), 1), 48)
+    except ValueError:
+        return api_error_from_key("validation.invalidPagination")
+
+    resume_id: int | None = None
+    raw_resume_id = (request.args.get("resume_id") or "").strip()
+    if sort == "resume_match":
+        if not raw_resume_id:
+            return api_error_from_key("validation.invalidResumeId")
+        try:
+            resume_id = int(raw_resume_id)
+        except ValueError:
+            return api_error_from_key("validation.invalidResumeId")
+        if resume_id <= 0:
+            return api_error_from_key("validation.invalidResumeId")
+
+    try:
+        payload = list_explore_jobs(
+            user_id=user_id,
+            sort=sort,
+            resume_id=resume_id,
+            q=q,
+            source_site=source_site,
+            location=location,
+            page=page,
+            per_page=per_page,
+        )
+    except ExploreServiceError as exc:
+        return api_error_from_key(exc.error_key)
+
+    return api_ok(data=payload, message="ok", http_status=200)
 
 
 @jobs_bp.route("/jobs", methods=["GET"])

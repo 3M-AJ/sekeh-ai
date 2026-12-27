@@ -1,0 +1,132 @@
+Explore job postings
+---
+tags:
+  - Jobs
+summary: Browse all job postings as cards sorted by newest or saved-resume embedding similarity
+description: >
+  Returns a paginated Explore feed of job cards. Supports sorting by `newest`
+  (default) or `resume_match` (comparing every embedded job posting against the
+  authenticated user's selected saved resume and sorting by similarity percentage).
+security:
+  - BearerAuth: []
+parameters:
+  - name: sort
+    in: query
+    type: string
+    enum: [newest, resume_match]
+    default: newest
+    required: false
+    description: Sort mode for the explore feed
+  - name: resume_id
+    in: query
+    type: integer
+    required: false
+    description: Required when sort=resume_match; must belong to the authenticated user
+  - name: q
+    in: query
+    type: string
+    required: false
+    description: Optional search text matched against title, company, location, or source site
+  - name: source_site
+    in: query
+    type: string
+    required: false
+    description: Optional filter by job board source site
+  - name: location
+    in: query
+    type: string
+    required: false
+    description: Optional filter by job location
+  - name: page
+    in: query
+    type: integer
+    default: 1
+    required: false
+  - name: per_page
+    in: query
+    type: integer
+    default: 12
+    required: false
+responses:
+  200:
+    description: Paginated explore job cards
+    schema:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 200
+        message:
+          type: string
+          example: ok
+        data:
+          type: object
+          properties:
+            jobs:
+              type: array
+              items:
+                type: object
+                properties:
+                  job_id:
+                    type: integer
+                  title:
+                    type: string
+                  job_title:
+                    type: string
+                  company_name:
+                    type: string
+                  location:
+                    type: string
+                    nullable: true
+                  paycheck:
+                    type: string
+                    nullable: true
+                  requirements:
+                    type: array
+                    items:
+                      type: string
+                  match_percent:
+                    type: integer
+                    nullable: true
+                  rank_basis:
+                    type: string
+                    nullable: true
+                  score_label:
+                    type: string
+                    nullable: true
+                  job_url:
+                    type: string
+                  source_site:
+                    type: string
+                  company_reviews:
+                    type: object
+                    nullable: true
+                  bookmarked:
+                    type: boolean
+            total:
+              type: integer
+            page:
+              type: integer
+            per_page:
+              type: integer
+            pages:
+              type: integer
+            has_more:
+              type: boolean
+            sort:
+              type: string
+            resume:
+              type: object
+              nullable: true
+            unscored_count:
+              type: integer
+            degraded:
+              type: boolean
+  400:
+    description: Invalid sort option, pagination, resume_id, or unusable resume content
+  401:
+    description: Missing or invalid JWT token
+  404:
+    description: Selected resume not found for this user
+  503:
+    description: Embedding or catalog service unavailable

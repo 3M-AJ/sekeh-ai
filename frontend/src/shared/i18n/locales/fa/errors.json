@@ -56,7 +56,8 @@
 		"jobUrlQueryRequired": "پارامتر job_url الزامی است",
 		"passwordsRequired": "رمز عبور فعلی و جدید الزامی است",
 		"requirementsType": "نیازمندی‌ها باید لیست یا آبجکت باشند",
-		"noValidFields": "هیچ فیلد معتبری ارسال نشده است"
+		"noValidFields": "هیچ فیلد معتبری ارسال نشده است",
+		"invalidSort": "گزینه مرتب‌سازی نامعتبر است"
 	},
 	"chat": {
 		"idempotencyConflict": "این Idempotency-Key قبلاً با درخواست دیگری استفاده شده است",

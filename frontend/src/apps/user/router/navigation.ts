@@ -1,5 +1,6 @@
 import {
 	Archive,
+	Compass,
 	File,
 	MessageCircle,
 	Phone,
@@ -19,6 +20,11 @@ export const userMenuItems: NavItem[] = [
 		path: "admin",
 		icon: Settings,
 		to: "/admin/dashboard",
+	},
+	{
+		labelKey: "nav.explore",
+		path: "explore",
+		icon: Compass,
 	},
 	{
 		labelKey: "nav.marks",

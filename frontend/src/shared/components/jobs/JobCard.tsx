@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bookmark } from "lucide-react";
+import { Bookmark, BriefcaseBusiness } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -29,62 +29,100 @@ interface JobCardProps extends Job {
 export default function JobCard(props: JobCardProps) {
 	const { t } = useTranslation("common");
 	const [showDetails, setShowDetails] = useState(false);
-	const [saved, setSaved] = useState(props.bookmarked ?? false);
+	const baseBookmarked = props.bookmarked ?? false;
+	const [savedOverride, setSavedOverride] = useState<{
+		base: boolean;
+		value: boolean;
+	} | null>(null);
+	const saved =
+		savedOverride && savedOverride.base === baseBookmarked
+			? savedOverride.value
+			: baseBookmarked;
 	const queryClient = useQueryClient();
 	const { markCard } = MarkAPI;
+
 	const { mutate: mark } = useCustomMutation(markCard, {
 		onSuccess: (data) => {
 			if (!data.data.bookmarked)
 				toast.success(t("toasts:marks.success.removed"));
 			else toast.success(t("toasts:marks.success.saved"));
-			setSaved((prev) => !prev);
-			if (props.jobFetchKey)
+			setSavedOverride({
+				base: baseBookmarked,
+				value: data.data.bookmarked,
+			});
+			queryClient.invalidateQueries({ queryKey: ["allMarked"] });
+			if (props.jobFetchKey && props.jobFetchKey !== "allMarked") {
 				queryClient.refetchQueries({ queryKey: [props.jobFetchKey] });
+			}
 		},
 	});
 
 	const resolvedTitle = props.job_title || props.title || "";
+	const hasMatchScore =
+		typeof props.match_percent === "number" &&
+		Number.isFinite(props.match_percent);
 	const scoreBasisLabel =
 		props.score_label ||
 		(props.rank_basis === "search_relevance"
 			? t("jobs.searchRelevance", { defaultValue: "میزان ارتباط جستجو" })
 			: t("jobs.resumeMatch", { defaultValue: "تطابق رزومه" }));
 
+	const hasReviews =
+		props.company_reviews != null &&
+		typeof props.company_reviews.rating === "number" &&
+		Number.isFinite(props.company_reviews.rating);
+	const canShowDetails = Boolean(hasReviews || props.paycheck || props.location);
+
+	const subtitleParts = [
+		props.company_name?.trim(),
+		props.location?.trim(),
+		props.source_site?.trim(),
+	].filter(Boolean);
+
 	return (
-		<div className="flex min-h-75 w-full flex-col justify-between gap-2.5 rounded-lg border border-border bg-background px-2.5 py-2">
+		<div className="flex min-h-75 w-full flex-col justify-between gap-2.5 rounded-lg border border-border bg-background px-2.5 py-2 transition-colors duration-150 hover:border-accent/50">
 			<div className="flex items-center gap-4">
-				<div className="flex w-14 shrink-0 flex-col items-center gap-0.5">
-					<MatchCircle percentage={props.match_percent} />
-					<span className="text-center text-[10px] leading-tight text-text-muted">
-						{scoreBasisLabel}
-					</span>
-				</div>
-				<div className="flex flex-col gap-0.5">
-					<h2 className="text-base font-bold text-primary-text">
+				{hasMatchScore ? (
+					<div className="flex w-14 shrink-0 flex-col items-center gap-0.5">
+						<MatchCircle percentage={props.match_percent as number} />
+						<span className="text-center text-[10px] leading-tight text-text-muted">
+							{scoreBasisLabel}
+						</span>
+					</div>
+				) : (
+					<div
+						aria-hidden="true"
+						className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+						<BriefcaseBusiness className="size-5" />
+					</div>
+				)}
+				<div className="flex min-w-0 flex-col gap-0.5">
+					<h2 className="line-clamp-2 text-base font-bold text-primary-text">
 						{resolvedTitle}
 					</h2>
-					<p className="text-sm text-text-muted">
-						<span className="line-clamp-2">{props.company_name}</span>
-						{" · "}
-						<span>{props.source_site}</span>
-					</p>
+					{subtitleParts.length > 0 ? (
+						<p className="line-clamp-2 text-sm text-text-muted">
+							{subtitleParts.join(" · ")}
+						</p>
+					) : null}
 				</div>
 			</div>
 			{showDetails ? (
 				<DetailsView
 					paycheck={props.paycheck ?? undefined}
+					location={props.location ?? undefined}
 					company_name={props.company_name}
 					source_site={props.source_site}
-					company_reviews={props.company_reviews ?? undefined}
+					company_reviews={hasReviews ? props.company_reviews ?? undefined : undefined}
 				/>
 			) : (
-				<OverView requirements={props.requirements} />
+				<OverView requirements={props.requirements ?? []} />
 			)}
 
 			<div className="flex h-7 shrink-0 items-center justify-between gap-2 text-xs">
 				<Button
 					onClick={() => setShowDetails((prev) => !prev)}
-					disabled={!props.company_reviews && !props.paycheck}
+					disabled={!canShowDetails}
 					className="h-full w-full rounded-full text-xs">
 					{showDetails ? t("jobs.back") : t("jobs.details")}
 				</Button>
@@ -119,6 +157,7 @@ export default function JobCard(props: JobCardProps) {
 
 interface DetailsViewProps {
 	company_name: string;
+	location?: string;
 	source_site: string;
 	company_reviews?: { rating: number; count: number };
 	paycheck?: string;
@@ -126,6 +165,7 @@ interface DetailsViewProps {
 
 function DetailsView({
 	company_name,
+	location,
 	source_site,
 	paycheck,
 	company_reviews,
@@ -146,6 +186,16 @@ function DetailsView({
 						</span>
 						<span className="line-clamp-2 text-end font-semibold">
 							{company_name}
+						</span>
+					</>
+				)}
+				{!!location && (
+					<>
+						<span className="text-nowrap text-text-muted">
+							{t("jobs.location")}
+						</span>
+						<span className="line-clamp-2 text-end font-semibold">
+							{location}
 						</span>
 					</>
 				)}
@@ -196,11 +246,15 @@ function OverView({ requirements }: OverViewProps) {
 		<div className="flex h-full flex-col justify-start gap-2.5">
 			<div className="h-full text-sm">
 				<p className="font-medium text-text-muted">{t("jobs.requirements")}</p>
-				<ul className="flex max-h-full list-disc flex-col gap-1 overflow-y-auto ps-8 text-primary-text">
-					{requirements.map((requirement) => (
-						<li key={requirement}>{requirement}</li>
-					))}
-				</ul>
+				{requirements.length > 0 ? (
+					<ul className="flex max-h-full list-disc flex-col gap-1 overflow-y-auto ps-8 text-primary-text">
+						{requirements.map((requirement, index) => (
+							<li key={`${index}-${requirement}`}>{requirement}</li>
+						))}
+					</ul>
+				) : (
+					<p className="ps-4 text-text-muted">{t("jobs.emptyValue")}</p>
+				)}
 			</div>
 		</div>
 	);

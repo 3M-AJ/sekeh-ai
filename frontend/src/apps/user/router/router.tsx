@@ -9,6 +9,9 @@ const ChatPage = lazy(
 const ChatHistoryPage = lazy(
 	() => import("@/apps/user/features/chat/pages/ChatHistoryPage"),
 );
+const ExplorePage = lazy(
+	() => import("@/apps/user/features/explore/pages/ExplorePage"),
+);
 const MarksPage = lazy(
 	() => import("@/apps/user/features/marks/pages/MarksPage"),
 );
@@ -41,6 +44,7 @@ export const userRouteElements = (
 		<Route element={<UserLayout />}>
 			<Route path="chats" element={<ChatHistoryPage />} />
 			<Route path="chats/:chatId" element={<ChatPage />} />
+			<Route path="explore" element={<ExplorePage />} />
 			<Route path="marks" element={<MarksPage />} />
 			<Route path="profile" element={<ProfilePage />} />
 			<Route path="resume" element={<ResumePage />} />

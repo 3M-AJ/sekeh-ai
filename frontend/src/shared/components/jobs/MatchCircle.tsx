@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 interface MatchCircleProps {
 	percentage: number;
@@ -6,6 +6,7 @@ interface MatchCircleProps {
 
 export default function MatchCircle({ percentage }: MatchCircleProps) {
 	const [animatedValue, setAnimatedValue] = useState(0);
+	const gradientId = useId();
 
 	useEffect(() => {
 		const timeout = setTimeout(() => {
@@ -27,7 +28,7 @@ export default function MatchCircle({ percentage }: MatchCircleProps) {
 			<svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
 				<defs>
 					<linearGradient
-						id="match-gradient"
+						id={gradientId}
 						x1="0%"
 						y1="0%"
 						x2="100%"
@@ -53,7 +54,7 @@ export default function MatchCircle({ percentage }: MatchCircleProps) {
 					cy="50"
 					r={radius}
 					fill="none"
-					stroke="url(#match-gradient)"
+					stroke={`url(#${gradientId})`}
 					strokeWidth="10"
 					strokeLinecap="round"
 					strokeDasharray={circumference}

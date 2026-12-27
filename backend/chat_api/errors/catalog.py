@@ -84,6 +84,7 @@ ERROR_CATALOG: dict[str, ErrorEntry] = {
     "validation.passwordsRequired": ErrorEntry(2124, 400, "Current and new password are required"),
     "validation.requirementsType": ErrorEntry(2125, 400, "requirements must be list or object"),
     "validation.noValidFields": ErrorEntry(2127, 400, "No valid fields provided"),
+    "validation.invalidSort": ErrorEntry(2128, 400, "Invalid sort option"),
 
     # ── Chat 3xxx ──────────────────────────────────────────────
     "chat.idempotencyConflict": ErrorEntry(3001, 409, "Idempotency-Key was already used with a different request payload"),

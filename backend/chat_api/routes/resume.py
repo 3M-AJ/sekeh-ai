@@ -139,7 +139,10 @@ def update_resume(resume_id):
         content = (data.get("content") or "").strip()
         if not content:
             return api_error_from_key("validation.entryEmpty", params={"entry": "content"})
-        resume.content = content
+        if content != resume.content:
+            resume.content = content
+            resume.embedding = None
+            resume.embedding_content_hash = None
 
     db.session.commit()
 

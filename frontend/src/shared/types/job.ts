@@ -15,15 +15,16 @@ export interface Job {
 	job_title: string;
 	company_name: string;
 	location?: string | null;
-	match_percent: number;
-	rank_basis?: "resume_match" | "search_relevance";
-	score_label?: string;
+	match_percent?: number | null;
+	rank_basis?: "resume_match" | "search_relevance" | null;
+	score_label?: string | null;
 	requirements: string[];
 	job_url: string;
 	source_site: string;
 	company_reviews?: CompanyReviews | null;
 	paycheck?: string | null;
 	actions?: JobCardAction[];
+	bookmarked?: boolean;
 }
 
 export interface CatalogJobItem {

@@ -42,7 +42,7 @@ sekeh-ai/
 | `User` | `users` | Account + RBAC | `user_id`, `username`, `email`, `phone_number`, `password_hash`, `role`, timestamps |
 | `Chat` | `chats` | Conversation + mode state | `chat_id`, `user_id`, `title`, `mode`, `workflow_status`, `draft_version`, `summary` |
 | `Message` | `messages` | Turn content | `message_id`, `chat_id`, `content`, `role`, `meta_json` |
-| `Resume` | `resumes` | Saved text resume | `id`, `user_id`, `title`, `content`, timestamps |
+| `Resume` | `resumes` | Saved text resume + cached embedding | `id`, `user_id`, `title`, `content`, `embedding`, `embedding_content_hash`, timestamps |
 | `Job` | `jobs` | Job catalog + embedding | `job_id`, `job_url`, titles/company/location, `requirements`, `raw_text`, `embedding` |
 | `Company` | `companies` | Company reviews cache | `company_name`, reviews JSON |
 | `JobCard` | `job_cards` | Persisted job cards on assistant messages | FK to message + cards JSON |

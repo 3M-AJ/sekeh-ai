@@ -56,7 +56,8 @@
 		"jobUrlQueryRequired": "job_url query param is required",
 		"passwordsRequired": "Current and new password are required",
 		"requirementsType": "requirements must be list or object",
-		"noValidFields": "No valid fields provided"
+		"noValidFields": "No valid fields provided",
+		"invalidSort": "Invalid sort option"
 	},
 	"chat": {
 		"idempotencyConflict": "Idempotency-Key was already used with a different request payload",
