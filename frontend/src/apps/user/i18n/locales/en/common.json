@@ -180,6 +180,7 @@
 		"layoutLabel": "Card layout mode",
 		"layoutGrid": "Grid view",
 		"layoutFeed": "Feed view",
+		"layoutSwitchFeed": "Feed view",
 		"jobsCount": "{{count}} jobs",
 		"selectedResumeLabel": "Active resume:",
 		"pickResumeTitle": "Choose a resume for smart matching",

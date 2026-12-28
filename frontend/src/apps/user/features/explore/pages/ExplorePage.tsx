@@ -29,7 +29,7 @@ import { useExplorePage } from "@/apps/user/features/explore/hooks/useExplorePag
 import { cn } from "@/shared/lib/cn";
 
 const GRID_LAYOUT_CLASS =
-	"grid w-full grid-cols-4 gap-5 max-xl:grid-cols-3 max-lg:grid-cols-2 max-sm:grid-cols-1";
+	"grid w-full auto-rows-75 grid-cols-4 gap-5 max-xl:grid-cols-3 max-lg:grid-cols-2 max-sm:grid-cols-1";
 const FEED_LAYOUT_CLASS = "mx-auto flex w-full max-w-2xl flex-col gap-5";
 
 export default function ExplorePage() {
@@ -42,6 +42,7 @@ export default function ExplorePage() {
 		debouncedSearch,
 		layoutMode,
 		setLayoutMode,
+		isMobile,
 		resumes,
 		isResumesLoading,
 		needsResumeSelection,
@@ -103,6 +104,7 @@ export default function ExplorePage() {
 				onSortChange={handleSortChange}
 				layoutMode={layoutMode}
 				onLayoutChange={setLayoutMode}
+				hideLayoutSwitch={isMobile}
 				total={total}
 				showCount={!needsResumeSelection && !isPending && !isError}
 				resumes={resumes}
@@ -166,6 +168,11 @@ export default function ExplorePage() {
 								{...job}
 								key={`explore-${sort}-${selectedResumeId ?? "all"}-${job.job_id ?? job.job_url}`}
 								bookmarked={job.bookmarked}
+								className={
+									layoutMode === "grid"
+										? "h-full min-h-0 overflow-hidden"
+										: undefined
+								}
 							/>
 						))}
 

@@ -18,6 +18,7 @@ import { resumeAPI } from "@/apps/user/features/resume/service/resumeService";
 
 // Hooks
 import { useCustomQuery } from "@/shared/hooks/useCustomQuery";
+import { useResponsive } from "@/shared/hooks/useResponsive";
 
 // Utils
 import {
@@ -58,6 +59,8 @@ export function useExplorePage() {
 		() => searchParams.get("q")?.trim() ?? "",
 	);
 	const [layoutMode, setLayoutMode] = useState<ExploreLayoutMode>("grid");
+	const { isMobile } = useResponsive();
+	const effectiveLayoutMode: ExploreLayoutMode = isMobile ? "feed" : layoutMode;
 
 	const lastToastedKeyRef = useRef<string | null>(null);
 	const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -247,8 +250,9 @@ export function useExplorePage() {
 		activeResume,
 		search,
 		debouncedSearch,
-		layoutMode,
+		layoutMode: effectiveLayoutMode,
 		setLayoutMode,
+		isMobile,
 		resumes,
 		isResumesLoading: resumesQuery.isPending,
 		needsResumeSelection,

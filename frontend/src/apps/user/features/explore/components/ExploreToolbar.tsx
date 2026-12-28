@@ -1,10 +1,4 @@
-import {
-	Clock,
-	FileText,
-	LayoutGrid,
-	Rows3,
-	Sparkles,
-} from "lucide-react";
+import { Clock, FileText, Rows3, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 // Types
@@ -16,7 +10,8 @@ import type { ResumeItem } from "@/apps/user/features/resume/types";
 
 // Components
 import Badge from "@/shared/components/ui/Badge";
-import Button from "@/shared/components/ui/Button";
+import Switch from "@/shared/components/ui/Switch";
+import Tabs from "@/shared/components/ui/Tabs";
 
 // Utils
 import { cn } from "@/shared/lib/cn";
@@ -32,6 +27,7 @@ interface ExploreToolbarProps {
 	selectedResumeId: number | null;
 	onSelectResume: (id: number | string) => void;
 	unscoredCount: number;
+	hideLayoutSwitch?: boolean;
 }
 
 export default function ExploreToolbar({
@@ -45,46 +41,31 @@ export default function ExploreToolbar({
 	selectedResumeId,
 	onSelectResume,
 	unscoredCount,
+	hideLayoutSwitch = false,
 }: ExploreToolbarProps) {
 	const { t } = useTranslation("common");
 
 	return (
 		<div className="flex shrink-0 flex-col gap-3 rounded-xl border border-border bg-surface/60 p-3">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div
-					role="tablist"
+				<Tabs
+					variant="pills"
 					aria-label={t("explore.sortLabel")}
-					className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-border bg-background p-1">
-					<button
-						type="button"
-						role="tab"
-						aria-selected={sort === "newest"}
-						onClick={() => onSortChange("newest")}
-						className={cn(
-							"inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-							sort === "newest"
-								? "bg-accent text-on-accent"
-								: "text-text-muted hover:bg-surface hover:text-primary-text",
-						)}>
-						<Clock className="size-4" aria-hidden="true" />
-						<span>{t("explore.sortNewest")}</span>
-					</button>
-
-					<button
-						type="button"
-						role="tab"
-						aria-selected={sort === "resume_match"}
-						onClick={() => onSortChange("resume_match")}
-						className={cn(
-							"inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-							sort === "resume_match"
-								? "bg-accent text-on-accent"
-								: "text-text-muted hover:bg-surface hover:text-primary-text",
-						)}>
-						<Sparkles className="size-4" aria-hidden="true" />
-						<span>{t("explore.sortResumeMatch")}</span>
-					</button>
-				</div>
+					value={sort}
+					onValueChange={(value) => onSortChange(value as ExploreSortMode)}
+					items={[
+						{
+							value: "newest",
+							label: t("explore.sortNewest"),
+							icon: <Clock className="size-4" aria-hidden="true" />,
+						},
+						{
+							value: "resume_match",
+							label: t("explore.sortResumeMatch"),
+							icon: <Sparkles className="size-4" aria-hidden="true" />,
+						},
+					]}
+				/>
 
 				<div className="flex items-center gap-2">
 					{showCount ? (
@@ -93,31 +74,24 @@ export default function ExploreToolbar({
 						</Badge>
 					) : null}
 
-					<div
-						className="inline-flex items-center gap-1 rounded-full border border-border bg-background p-1"
-						role="group"
-						aria-label={t("explore.layoutLabel")}>
-						<Button
-							type="button"
-							variant={layoutMode === "grid" ? "default" : "ghost"}
-							size="icon"
-							aria-pressed={layoutMode === "grid"}
-							aria-label={t("explore.layoutGrid")}
-							onClick={() => onLayoutChange("grid")}
-							className="size-7">
-							<LayoutGrid className="size-4" />
-						</Button>
-						<Button
-							type="button"
-							variant={layoutMode === "feed" ? "default" : "ghost"}
-							size="icon"
-							aria-pressed={layoutMode === "feed"}
-							aria-label={t("explore.layoutFeed")}
-							onClick={() => onLayoutChange("feed")}
-							className="size-7">
-							<Rows3 className="size-4" />
-						</Button>
-					</div>
+					{hideLayoutSwitch ? null : (
+						<Switch
+							variant="accent"
+							checked={layoutMode === "feed"}
+							onCheckedChange={(checked) =>
+								onLayoutChange(checked ? "feed" : "grid")
+							}
+							label={
+								<>
+									<Rows3 className="size-4" aria-hidden="true" />
+									<span className="sr-only">
+										{t("explore.layoutSwitchFeed")}
+									</span>
+								</>
+							}
+							aria-label={t("explore.layoutLabel")}
+						/>
+					)}
 				</div>
 			</div>
 

@@ -24,6 +24,7 @@ interface JobCardProps extends Job {
 	bookmarked?: boolean;
 	jobFetchKey?: string;
 	sourceSearchChatId?: number;
+	className?: string;
 }
 
 export default function JobCard(props: JobCardProps) {
@@ -80,8 +81,12 @@ export default function JobCard(props: JobCardProps) {
 	].filter(Boolean);
 
 	return (
-		<div className="flex min-h-75 w-full flex-col justify-between gap-2.5 rounded-lg border border-border bg-background px-2.5 py-2 transition-colors duration-150 hover:border-accent/50">
-			<div className="flex items-center gap-4">
+		<div
+			className={cn(
+				"flex min-h-75 w-full flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 py-2 transition-colors duration-150 hover:border-accent/50",
+				props.className,
+			)}>
+			<div className="flex shrink-0 items-center gap-4">
 				{hasMatchScore ? (
 					<div className="flex w-14 shrink-0 flex-col items-center gap-0.5">
 						<MatchCircle percentage={props.match_percent as number} />
@@ -173,7 +178,7 @@ function DetailsView({
 	const { t } = useTranslation("common");
 
 	return (
-		<div className="flex h-full flex-col justify-start gap-2.5 overflow-auto text-sm text-primary-text *:not-first:ps-5">
+		<div className="flex min-h-0 flex-1 flex-col justify-start gap-2.5 overflow-auto text-sm text-primary-text *:not-first:ps-5">
 			<h3 className="text-sm font-medium text-text-muted">
 				{t("jobs.detailsHeading")}
 			</h3>
@@ -243,11 +248,13 @@ function OverView({ requirements }: OverViewProps) {
 	const { t } = useTranslation("common");
 
 	return (
-		<div className="flex h-full flex-col justify-start gap-2.5">
-			<div className="h-full text-sm">
-				<p className="font-medium text-text-muted">{t("jobs.requirements")}</p>
+		<div className="flex min-h-0 flex-1 flex-col justify-start gap-2.5">
+			<div className="flex min-h-0 flex-1 flex-col text-sm">
+				<p className="shrink-0 font-medium text-text-muted">
+					{t("jobs.requirements")}
+				</p>
 				{requirements.length > 0 ? (
-					<ul className="flex max-h-full list-disc flex-col gap-1 overflow-y-auto ps-8 text-primary-text">
+					<ul className="flex min-h-0 flex-1 list-disc flex-col gap-1 overflow-y-auto ps-8 text-primary-text">
 						{requirements.map((requirement, index) => (
 							<li key={`${index}-${requirement}`}>{requirement}</li>
 						))}
